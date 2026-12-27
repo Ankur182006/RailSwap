@@ -406,11 +406,7 @@ const Navbar = ({ user, logout }) => {
                     aria-label="Main navigation"
                 >
                     <div className="rs-nav-links">
-                        {currentUser && (
-                            <NavLink to="/dashboard" className={({ isActive }) => `rs-nav-link ${isActive ? "active" : ""}`}>
-                                Dashboard
-                            </NavLink>
-                        )}
+                        {/* Public links stay in the same position for every visitor. */}
                         <NavLink
                             to="/"
                             end
@@ -420,6 +416,27 @@ const Navbar = ({ user, logout }) => {
                         >
                             Home
                         </NavLink>
+
+                        <NavLink
+                            to="/train-enquiry"
+                            className={({ isActive }) =>
+                                `rs-nav-link ${isActive ? "active" : ""}`
+                            }
+                        >
+                            Train Enquiry
+                        </NavLink>
+
+                        {/* Account-only links appear after login; nav container remains unchanged. */}
+                        {currentUser && (
+                            <NavLink
+                                to="/dashboard"
+                                className={({ isActive }) =>
+                                    `rs-nav-link ${isActive ? "active" : ""}`
+                                }
+                            >
+                                Dashboard
+                            </NavLink>
+                        )}
 
                         {currentUser && (
                             <NavLink
@@ -433,12 +450,19 @@ const Navbar = ({ user, logout }) => {
                         )}
 
                         {currentUser && (
-                            <NavLink to="/messages" className={({ isActive }) => `rs-nav-link ${isActive ? "active" : ""}`}>
+                            <NavLink
+                                to="/messages"
+                                className={({ isActive }) =>
+                                    `rs-nav-link ${isActive ? "active" : ""}`
+                                }
+                            >
                                 Messages
                             </NavLink>
                         )}
+
                         {currentUser && (
-                            <NavLink to="/my-journeys"
+                            <NavLink
+                                to="/my-journeys"
                                 className={({ isActive }) =>
                                     `rs-nav-link ${isActive ? "active" : ""}`
                                 }
