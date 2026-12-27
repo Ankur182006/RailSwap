@@ -1,5 +1,9 @@
 
-import nodemailer from "nodemailer";
+import { google } from "googleapis";
+
+// =====================================================
+// EMAIL CONTENT
+// =====================================================
 
 const getEmailContent = (otp, purpose) => {
     const subject =
@@ -29,44 +33,128 @@ const getEmailContent = (otp, purpose) => {
     return { subject, html };
 };
 
-const sendEmail = async (recipient, otp, purpose) => {
-    const user = String(process.env.SMTP_USER || "").trim();
-    const pass = String(process.env.SMTP_PASS || process.env.SMTP_PASSWORD || "").replace(/\s+/g, "");
+// =====================================================
+// GMAIL API AUTHENTICATION
+// =====================================================
 
-    if (!user || !pass) {
+const getGmailClient = () => {
+    const {
+        GMAIL_USER,
+        GMAIL_CLIENT_ID,
+        GMAIL_CLIENT_SECRET,
+        GMAIL_REFRESH_TOKEN,
+    } = process.env;
+
+    if (
+        !GMAIL_USER ||
+        !GMAIL_CLIENT_ID ||
+        !GMAIL_CLIENT_SECRET ||
+        !GMAIL_REFRESH_TOKEN
+    ) {
         throw new Error(
-            "Gmail SMTP is not configured. Add SMTP_USER and SMTP_PASS (Google App Password) to railswap-backend/.env."
+            "Gmail API configuration missing. Check GMAIL_USER, GMAIL_CLIENT_ID, GMAIL_CLIENT_SECRET and GMAIL_REFRESH_TOKEN."
         );
     }
 
-    if (!recipient || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(String(recipient))) {
+    const oauth2Client = new google.auth.OAuth2(
+        GMAIL_CLIENT_ID,
+        GMAIL_CLIENT_SECRET,
+        process.env.GMAIL_REDIRECT_URI || "http://localhost"
+    );
+
+    oauth2Client.setCredentials({
+        refresh_token: GMAIL_REFRESH_TOKEN,
+    });
+
+    return google.gmail({
+        version: "v1",
+        auth: oauth2Client,
+    });
+};
+
+// =====================================================
+// SEND EMAIL THROUGH GMAIL API
+// =====================================================
+
+const sendEmail = async (recipient, otp, purpose) => {
+    const email = String(recipient || "").trim().toLowerCase();
+
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
         throw new Error("A valid recipient email address is required.");
     }
 
+    const sender = String(process.env.GMAIL_USER || "").trim();
+
     const { subject, html } = getEmailContent(otp, purpose);
-    const text = `Your RailSwap OTP is ${otp}. It expires in 5 minutes. Do not share it.`;
 
-    const transporter = nodemailer.createTransport({
-        host: "smtp.gmail.com",
-        port: 465,
-        secure: true,
-        auth: { user, pass },
-        connectionTimeout: 15000,
-        greetingTimeout: 15000,
-        socketTimeout: 20000,
-    });
+    const text =
+        `Your RailSwap OTP is ${otp}. ` +
+        "It expires in 5 minutes. Do not share it with anyone.";
 
-    const result = await transporter.sendMail({
-        from: `RailSwap <${user}>`,
-        to: String(recipient).trim().toLowerCase(),
-        subject,
-        html,
+    // Multipart MIME email
+    const boundary = `railswap_${Date.now()}_${Math.random()
+        .toString(16)
+        .slice(2)}`;
+
+    const mimeMessage = [
+        `From: RailSwap <${sender}>`,
+        `To: ${email}`,
+        `Subject: ${subject}`,
+        "MIME-Version: 1.0",
+        `Content-Type: multipart/alternative; boundary="${boundary}"`,
+        "",
+        `--${boundary}`,
+        'Content-Type: text/plain; charset="UTF-8"',
+        "Content-Transfer-Encoding: 8bit",
+        "",
         text,
-    });
+        "",
+        `--${boundary}`,
+        'Content-Type: text/html; charset="UTF-8"',
+        "Content-Transfer-Encoding: 8bit",
+        "",
+        html,
+        "",
+        `--${boundary}--`,
+    ].join("\r\n");
 
-    console.info("[RailSwap] OTP email accepted by Gmail SMTP.");
-    return { provider: "gmail", messageId: result.messageId };
+    const raw = Buffer.from(mimeMessage, "utf8")
+        .toString("base64url");
+
+    try {
+        const gmail = getGmailClient();
+
+        const response = await gmail.users.messages.send({
+            userId: "me",
+            requestBody: { raw },
+        });
+
+        console.info(
+            "[RailSwap] Gmail API accepted OTP email:",
+            response.data.id
+        );
+
+        return {
+            provider: "gmail-api",
+            messageId: response.data.id,
+        };
+
+    } catch (error) {
+        console.error(
+            "[RailSwap] Gmail API delivery error:",
+            error.response?.data || error.message
+        );
+
+        throw new Error(
+            `Gmail API email delivery failed: ${error.response?.data?.error?.message || error.message
+            }`
+        );
+    }
 };
+
+// =====================================================
+// SMS DELIVERY - MSG91
+// =====================================================
 
 const sendSms = async (recipient, otp, purpose) => {
     const authKey = process.env.MSG91_AUTH_KEY;
@@ -74,37 +162,45 @@ const sendSms = async (recipient, otp, purpose) => {
     const senderId = process.env.MSG91_SENDER_ID;
 
     if (!authKey || !templateId) {
-        if (process.env.NODE_ENV !== "production") {
-            throw new Error("SMS delivery is not configured. Use email OTP or configure an SMS provider.");
-        }
-
         throw new Error(
             "SMS delivery is not configured. Set MSG91_AUTH_KEY and MSG91_TEMPLATE_ID."
         );
     }
 
     let mobile = String(recipient).replace(/\D/g, "");
-    if (mobile.length === 10) mobile = `91${mobile}`;
+
+    if (mobile.length === 10) {
+        mobile = `91${mobile}`;
+    }
 
     const variable = process.env.MSG91_OTP_VARIABLE || "VAR1";
 
     const payload = {
         template_id: templateId,
-        recipients: [{ mobiles: mobile, [variable]: otp }],
+        recipients: [
+            {
+                mobiles: mobile,
+                [variable]: otp,
+            },
+        ],
         ...(senderId ? { sender: senderId } : {}),
     };
 
-    const response = await fetch("https://control.msg91.com/api/v5/flow/", {
-        method: "POST",
-        headers: {
-            authkey: authKey,
-            "Content-Type": "application/json",
-        },
-        body: JSON.stringify(payload),
-    });
+    const response = await fetch(
+        "https://control.msg91.com/api/v5/flow/",
+        {
+            method: "POST",
+            headers: {
+                authkey: authKey,
+                "Content-Type": "application/json",
+            },
+            body: JSON.stringify(payload),
+        }
+    );
 
     if (!response.ok) {
         const detail = await response.text();
+
         throw new Error(
             `SMS provider rejected the message (${response.status}): ${detail.slice(0, 250)}`
         );
@@ -119,7 +215,16 @@ const sendSms = async (recipient, otp, purpose) => {
     return result;
 };
 
-export const deliverOtp = async ({ channel, recipient, otp, purpose }) => {
+// =====================================================
+// COMMON OTP DELIVERY
+// =====================================================
+
+export const deliverOtp = async ({
+    channel,
+    recipient,
+    otp,
+    purpose,
+}) => {
     if (!recipient || !otp) {
         throw new Error("OTP recipient and code are required.");
     }
