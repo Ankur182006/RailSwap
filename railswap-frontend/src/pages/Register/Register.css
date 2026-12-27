@@ -1,0 +1,1262 @@
+/* =========================================================
+   RAILSWAP REGISTER PAGE
+========================================================= */
+
+.register-page {
+    min-height: 100vh;
+    width: 100%;
+
+    display: flex;
+    align-items: center;
+    justify-content: center;
+
+    padding: 28px;
+
+    box-sizing: border-box;
+
+    background: #f3f6f9;
+}
+
+
+/* =========================================================
+   TWO COLUMN LAYOUT
+========================================================= */
+
+.register-layout {
+    width: 100%;
+    max-width: 1250px;
+    min-height: 720px;
+
+    display: grid;
+    grid-template-columns: 1.08fr 0.92fr;
+
+    overflow: hidden;
+
+    background: #ffffff;
+
+    border: 1px solid #dfe6ed;
+
+    border-radius: 18px;
+
+    box-shadow:
+        0 24px 65px rgba(11, 45, 80, 0.14);
+
+    box-sizing: border-box;
+}
+
+
+/* =========================================================
+   LEFT IMAGE PANEL
+========================================================= */
+
+.register-image-panel {
+    position: relative;
+
+    min-width: 0;
+    min-height: 720px;
+
+    overflow: hidden;
+
+    background: #102d4a;
+}
+
+
+/* =========================================================
+   TRAIN IMAGE
+========================================================= */
+
+.register-image-panel img {
+    position: absolute;
+
+    inset: 0;
+
+    width: 100%;
+    height: 100%;
+
+    display: block;
+
+    object-fit: cover;
+
+    /*
+     * Right side focus keeps Vande Bharat nose visible.
+     */
+    object-position: 68% center;
+
+    transform: scale(1.015);
+
+    filter:
+        saturate(0.98) contrast(1.02);
+
+    user-select: none;
+}
+
+
+/* =========================================================
+   IMAGE DARK GRADIENT
+========================================================= */
+
+.register-image-panel::after {
+    content: "";
+
+    position: absolute;
+
+    inset: 0;
+
+    z-index: 1;
+
+    pointer-events: none;
+
+    background:
+        linear-gradient(180deg,
+            rgba(5, 25, 45, 0.05) 0%,
+            rgba(5, 25, 45, 0.08) 28%,
+            rgba(5, 25, 45, 0.35) 62%,
+            rgba(5, 25, 45, 0.80) 100%);
+}
+
+
+/* =========================================================
+   LEFT IMAGE CONTENT
+========================================================= */
+
+.register-image-overlay {
+    position: absolute;
+
+    z-index: 3;
+
+    left: 52px;
+    right: 45px;
+    bottom: 45px;
+
+    color: #ffffff;
+}
+
+
+/* =========================================================
+   BRAND BADGE
+========================================================= */
+
+.register-brand-badge {
+    display: inline-flex;
+
+    align-items: center;
+
+    gap: 8px;
+
+    margin-bottom: 22px;
+
+    padding: 8px 14px;
+
+    background: rgba(255, 255, 255, 0.15);
+
+    border: 1px solid rgba(255, 255, 255, 0.28);
+
+    border-radius: 8px;
+
+    backdrop-filter: blur(10px);
+    -webkit-backdrop-filter: blur(10px);
+
+    color: #ffffff;
+
+    font-size: 13px;
+
+    font-weight: 700;
+
+    box-shadow:
+        0 8px 25px rgba(0, 0, 0, 0.08);
+}
+
+
+/* =========================================================
+   LEFT HEADING
+========================================================= */
+
+.register-image-overlay h2 {
+    margin: 0 0 14px;
+
+    color: #ffffff;
+
+    font-size: 40px;
+
+    font-weight: 800;
+
+    line-height: 1.12;
+
+    letter-spacing: -0.7px;
+
+    text-shadow:
+        0 2px 12px rgba(0, 0, 0, 0.18);
+}
+
+
+/* =========================================================
+   LEFT DESCRIPTION
+========================================================= */
+
+.register-image-overlay>p {
+    max-width: 430px;
+
+    margin: 0;
+
+    color: rgba(255, 255, 255, 0.92);
+
+    font-size: 14px;
+
+    line-height: 1.7;
+
+    text-shadow:
+        0 1px 5px rgba(0, 0, 0, 0.15);
+}
+
+
+/* =========================================================
+   TRAIN INFO CARD
+========================================================= */
+
+.register-train-info {
+    width: fit-content;
+
+    display: flex;
+
+    align-items: center;
+
+    gap: 12px;
+
+    margin-top: 28px;
+
+    padding: 12px 15px;
+
+    background: rgba(255, 255, 255, 0.13);
+
+    border: 1px solid rgba(255, 255, 255, 0.22);
+
+    border-radius: 10px;
+
+    backdrop-filter: blur(10px);
+    -webkit-backdrop-filter: blur(10px);
+
+    box-shadow:
+        0 10px 30px rgba(0, 0, 0, 0.08);
+}
+
+
+.register-train-info>span {
+    width: 38px;
+    height: 38px;
+
+    flex: 0 0 38px;
+
+    display: flex;
+
+    align-items: center;
+    justify-content: center;
+
+    background: rgba(255, 255, 255, 0.16);
+
+    border-radius: 8px;
+
+    font-size: 18px;
+}
+
+
+.register-train-info strong {
+    display: block;
+
+    margin-bottom: 3px;
+
+    color: #ffffff;
+
+    font-size: 12px;
+
+    font-weight: 700;
+}
+
+
+.register-train-info small {
+    display: block;
+
+    color: rgba(255, 255, 255, 0.76);
+
+    font-size: 10px;
+
+    line-height: 1.4;
+}
+
+
+/* =========================================================
+   RIGHT FORM PANEL
+========================================================= */
+
+.register-form-panel {
+    min-width: 0;
+
+    display: flex;
+
+    align-items: center;
+    justify-content: center;
+
+    padding: 48px 52px;
+
+    box-sizing: border-box;
+
+    background: #ffffff;
+}
+
+
+/* =========================================================
+   REGISTER CARD
+========================================================= */
+
+.register-card {
+    width: 100%;
+
+    max-width: 430px;
+
+    padding: 0;
+
+    box-sizing: border-box;
+
+    background: transparent;
+
+    border: none;
+
+    border-radius: 0;
+
+    box-shadow: none;
+}
+
+
+.otp-register-card {
+    max-width: 470px;
+}
+
+
+/* =========================================================
+   HEADER
+========================================================= */
+
+.register-header {
+    margin-bottom: 27px;
+
+    text-align: center;
+}
+
+
+.register-logo {
+    width: 52px;
+    height: 52px;
+
+    margin: 0 auto 14px;
+
+    display: flex;
+
+    align-items: center;
+    justify-content: center;
+
+    background: #edf3f8;
+
+    border-radius: 12px;
+
+    font-size: 25px;
+
+    box-shadow:
+        0 5px 15px rgba(11, 45, 80, 0.05);
+}
+
+
+.register-header h1 {
+    margin: 0 0 7px;
+
+    color: #0b2d50;
+
+    font-size: 28px;
+
+    font-weight: 700;
+
+    line-height: 1.25;
+}
+
+
+.register-header p {
+    margin: 0;
+
+    color: #718096;
+
+    font-size: 13px;
+
+    line-height: 1.6;
+}
+
+
+/* =========================================================
+   ERROR
+========================================================= */
+
+.register-error {
+    width: 100%;
+
+    margin-bottom: 18px;
+
+    padding: 11px 13px;
+
+    box-sizing: border-box;
+
+    background: #fff1f2;
+
+    border: 1px solid #f5c6cb;
+
+    border-radius: 7px;
+
+    color: #a71922;
+
+    font-size: 12px;
+
+    line-height: 1.5;
+}
+
+
+/* =========================================================
+   SUCCESS
+========================================================= */
+
+.register-success {
+    width: 100%;
+
+    margin-bottom: 18px;
+
+    padding: 11px 13px;
+
+    box-sizing: border-box;
+
+    background: #edf9f1;
+
+    border: 1px solid #c8ead3;
+
+    border-radius: 7px;
+
+    color: #16803c;
+
+    font-size: 12px;
+
+    line-height: 1.5;
+}
+
+
+/* =========================================================
+   FORM
+========================================================= */
+
+.register-page .form-group {
+    width: 100%;
+
+    margin-bottom: 17px;
+}
+
+
+.register-page .form-group label,
+.register-otp-input label {
+    display: block;
+
+    margin-bottom: 7px;
+
+    color: #243b53;
+
+    font-size: 12px;
+
+    font-weight: 600;
+}
+
+
+.register-page .form-group input,
+.register-otp-input input {
+    display: block;
+
+    width: 100%;
+
+    height: 46px;
+
+    padding: 0 14px;
+
+    box-sizing: border-box;
+
+    background: #ffffff;
+
+    border: 1px solid #ccd6e0;
+
+    border-radius: 8px;
+
+    outline: none;
+
+    color: #243b53;
+
+    font-family: inherit;
+
+    font-size: 14px;
+
+    transition:
+        border-color 0.2s ease,
+        box-shadow 0.2s ease,
+        background 0.2s ease;
+}
+
+
+.register-page .form-group input::placeholder,
+.register-otp-input input::placeholder {
+    color: #a0acb8;
+}
+
+
+.register-page .form-group input:hover {
+    border-color: #9eabb8;
+}
+
+
+.register-page .form-group input:focus,
+.register-otp-input input:focus {
+    border-color: #1769e0;
+
+    box-shadow:
+        0 0 0 3px rgba(23, 105, 224, 0.10);
+}
+
+
+/* =========================================================
+   PASSWORD NOTE
+========================================================= */
+
+.password-note {
+    margin: 2px 0 18px;
+
+    color: #718096;
+
+    font-size: 10px;
+
+    line-height: 1.5;
+}
+
+
+/* =========================================================
+   REGISTER BUTTON
+========================================================= */
+
+.register-page .register-btn {
+    display: flex;
+
+    align-items: center;
+    justify-content: center;
+
+    width: 100%;
+
+    height: 49px;
+
+    margin: 0;
+
+    padding: 0 14px;
+
+    box-sizing: border-box;
+
+    border: none;
+
+    border-radius: 8px;
+
+    background: #d71920;
+
+    color: #ffffff !important;
+
+    font-family: inherit;
+
+    font-size: 14px;
+
+    font-weight: 700;
+
+    line-height: 1;
+
+    text-align: center;
+
+    cursor: pointer;
+
+    appearance: none;
+    -webkit-appearance: none;
+
+    transition:
+        background 0.2s ease,
+        transform 0.2s ease,
+        box-shadow 0.2s ease;
+}
+
+
+.register-page .register-btn:hover {
+    background: #b9141a;
+
+    color: #ffffff !important;
+
+    transform: translateY(-1px);
+
+    box-shadow:
+        0 6px 16px rgba(215, 25, 32, 0.20);
+}
+
+
+.register-page .register-btn:active {
+    background: #a91117;
+
+    transform: translateY(0);
+
+    box-shadow: none;
+}
+
+
+.register-page .register-btn:focus {
+    outline: none;
+}
+
+
+.register-page .register-btn:disabled {
+    opacity: 0.65;
+
+    cursor: not-allowed;
+
+    transform: none;
+
+    box-shadow: none;
+}
+
+
+/* =========================================================
+   FOOTER
+========================================================= */
+
+.register-footer {
+    margin-top: 22px;
+
+    padding-top: 18px;
+
+    border-top: 1px solid #edf1f5;
+
+    text-align: center;
+}
+
+
+.register-footer p {
+    display: inline;
+
+    margin: 0;
+
+    color: #718096;
+
+    font-size: 13px;
+}
+
+
+.register-footer a {
+    margin-left: 5px;
+
+    color: #1769e0;
+
+    font-size: 13px;
+
+    font-weight: 700;
+
+    text-decoration: none;
+}
+
+
+.register-footer a:hover {
+    color: #0d4fa8;
+
+    text-decoration: underline;
+}
+
+
+/* =========================================================
+   OTP TITLE
+========================================================= */
+
+.register-otp-title {
+    margin-bottom: 14px;
+}
+
+
+.register-otp-title span {
+    display: block;
+
+    margin-bottom: 5px;
+
+    color: #d71920;
+
+    font-size: 10px;
+
+    font-weight: 800;
+
+    letter-spacing: 1px;
+}
+
+
+.register-otp-title strong {
+    display: block;
+
+    color: #0b2d50;
+
+    font-size: 14px;
+
+    font-weight: 700;
+}
+
+
+/* =========================================================
+   OTP METHODS
+========================================================= */
+
+.register-otp-methods {
+    width: 100%;
+
+    display: grid;
+
+    grid-template-columns: 1fr 1fr;
+
+    gap: 10px;
+
+    margin-bottom: 20px;
+}
+
+
+.register-otp-method {
+    width: 100%;
+
+    min-height: 70px;
+
+    display: flex;
+
+    align-items: center;
+
+    gap: 10px;
+
+    padding: 10px 12px;
+
+    box-sizing: border-box;
+
+    background: #ffffff;
+
+    border: 1px solid #dce4eb;
+
+    border-radius: 9px;
+
+    color: #0b2d50;
+
+    font-family: inherit;
+
+    text-align: left;
+
+    cursor: pointer;
+
+    transition:
+        border-color 0.2s ease,
+        background 0.2s ease,
+        box-shadow 0.2s ease;
+}
+
+
+.register-otp-method:hover {
+    border-color: #d71920;
+
+    background: #fffafa;
+}
+
+
+.register-otp-method.active {
+    background: #fff7f7;
+
+    border-color: #d71920;
+
+    box-shadow:
+        0 0 0 2px rgba(215, 25, 32, 0.08);
+}
+
+
+.register-otp-method>span {
+    width: 38px;
+    height: 38px;
+
+    flex: 0 0 38px;
+
+    display: flex;
+
+    align-items: center;
+    justify-content: center;
+
+    background: #edf3f8;
+
+    border-radius: 8px;
+
+    font-size: 17px;
+}
+
+
+.register-otp-method strong {
+    display: block;
+
+    margin-bottom: 3px;
+
+    color: #0b2d50;
+
+    font-size: 12px;
+
+    font-weight: 700;
+}
+
+
+.register-otp-method small {
+    display: block;
+
+    max-width: 145px;
+
+    overflow: hidden;
+
+    color: #718096;
+
+    font-size: 9px;
+
+    text-overflow: ellipsis;
+
+    white-space: nowrap;
+}
+
+
+/* =========================================================
+   OTP INPUT
+========================================================= */
+
+.register-otp-input {
+    width: 100%;
+
+    margin-bottom: 17px;
+}
+
+
+.register-otp-input input {
+    height: 53px;
+
+    color: #0b2d50;
+
+    font-size: 21px;
+
+    font-weight: 700;
+
+    letter-spacing: 8px;
+
+    text-align: center;
+}
+
+
+/* =========================================================
+   OTP RESEND
+========================================================= */
+
+.register-otp-resend {
+    margin-top: 17px;
+
+    text-align: center;
+}
+
+
+.register-otp-resend p {
+    margin: 0;
+
+    color: #718096;
+
+    font-size: 12px;
+}
+
+
+.register-otp-resend strong {
+    color: #d71920;
+
+    font-size: 13px;
+}
+
+
+.register-otp-resend button {
+    display: inline-block;
+
+    margin-top: 5px;
+
+    padding: 0;
+
+    border: none;
+
+    background: transparent;
+
+    color: #d71920;
+
+    font-family: inherit;
+
+    font-size: 12px;
+
+    font-weight: 700;
+
+    cursor: pointer;
+}
+
+
+.register-otp-resend button:hover {
+    text-decoration: underline;
+}
+
+
+.register-otp-resend button:disabled {
+    opacity: 0.6;
+
+    cursor: not-allowed;
+}
+
+
+/* =========================================================
+   DEVELOPMENT OTP
+========================================================= */
+
+.register-demo-otp {
+    width: 100%;
+
+    margin-top: 20px;
+
+    padding: 13px 15px;
+
+    box-sizing: border-box;
+
+    background: #fff8eb;
+
+    border: 1px solid #f1dfbd;
+
+    border-radius: 8px;
+
+    text-align: center;
+}
+
+
+.register-demo-otp>span {
+    display: block;
+
+    margin-bottom: 6px;
+
+    color: #856404;
+
+    font-size: 9px;
+
+    font-weight: 800;
+
+    letter-spacing: 1px;
+}
+
+
+.register-demo-otp p {
+    margin: 0 0 5px;
+
+    color: #856404;
+
+    font-size: 12px;
+}
+
+
+.register-demo-otp strong {
+    color: #856404;
+
+    font-size: 16px;
+
+    letter-spacing: 2px;
+}
+
+
+.register-demo-otp small {
+    display: block;
+
+    margin-top: 6px;
+
+    color: #9a7b35;
+
+    font-size: 9px;
+
+    line-height: 1.5;
+}
+
+
+/* =========================================================
+   BACK REGISTER BUTTON
+========================================================= */
+
+.back-register-btn {
+    display: block;
+
+    width: auto;
+
+    margin: 15px auto 0;
+
+    padding: 7px 12px;
+
+    background: transparent;
+
+    border: 1px solid #ccd6e0;
+
+    border-radius: 6px;
+
+    color: #4b5563;
+
+    font-family: inherit;
+
+    font-size: 12px;
+
+    font-weight: 600;
+
+    cursor: pointer;
+
+    transition:
+        background 0.2s ease,
+        border-color 0.2s ease,
+        color 0.2s ease;
+}
+
+
+.back-register-btn:hover {
+    background: #f5f8fb;
+
+    border-color: #0b2d50;
+
+    color: #0b2d50;
+}
+
+
+.back-register-btn:disabled {
+    opacity: 0.6;
+
+    cursor: not-allowed;
+}
+
+
+/* =========================================================
+   TABLET
+========================================================= */
+
+@media (max-width: 1050px) {
+
+    .register-page {
+        padding: 22px;
+    }
+
+    .register-layout {
+        max-width: 950px;
+
+        min-height: 650px;
+
+        grid-template-columns: 1fr 1fr;
+    }
+
+    .register-image-panel {
+        min-height: 650px;
+    }
+
+    .register-image-panel img {
+        object-position: 70% center;
+    }
+
+    .register-image-overlay {
+        left: 35px;
+        right: 30px;
+        bottom: 35px;
+    }
+
+    .register-image-overlay h2 {
+        font-size: 32px;
+    }
+
+    .register-image-overlay>p {
+        max-width: 330px;
+
+        font-size: 12px;
+    }
+
+    .register-form-panel {
+        padding: 40px 35px;
+    }
+}
+
+
+/* =========================================================
+   SMALL LAPTOP / TABLET
+========================================================= */
+
+@media (max-width: 850px) {
+
+    .register-page {
+        padding: 18px;
+    }
+
+    .register-layout {
+        grid-template-columns: 0.92fr 1.08fr;
+
+        min-height: 620px;
+    }
+
+    .register-image-panel {
+        min-height: 620px;
+    }
+
+    .register-image-panel img {
+        object-position: 72% center;
+    }
+
+    .register-image-overlay {
+        left: 28px;
+        right: 25px;
+        bottom: 28px;
+    }
+
+    .register-image-overlay h2 {
+        font-size: 28px;
+    }
+
+    .register-image-overlay>p {
+        font-size: 11px;
+    }
+
+    .register-train-info {
+        margin-top: 20px;
+
+        padding: 10px 12px;
+    }
+
+    .register-form-panel {
+        padding: 32px 27px;
+    }
+}
+
+
+/* =========================================================
+   MOBILE
+========================================================= */
+
+@media (max-width: 700px) {
+
+    .register-page {
+        min-height: 100vh;
+
+        padding: 15px;
+
+        align-items: flex-start;
+    }
+
+    .register-layout {
+        display: block;
+
+        width: 100%;
+
+        max-width: 500px;
+
+        min-height: auto;
+
+        border-radius: 14px;
+    }
+
+
+    /* Hide image on mobile */
+
+    .register-image-panel {
+        display: none;
+    }
+
+
+    .register-form-panel {
+        min-height: auto;
+
+        padding: 38px 25px;
+    }
+
+
+    .register-card {
+        max-width: 100%;
+    }
+
+
+    .otp-register-card {
+        max-width: 100%;
+    }
+
+
+    .register-otp-methods {
+        grid-template-columns: 1fr;
+    }
+
+
+    .register-otp-method small {
+        max-width: 100%;
+    }
+}
+
+
+/* =========================================================
+   SMALL MOBILE
+========================================================= */
+
+@media (max-width: 400px) {
+
+    .register-page {
+        padding: 10px;
+    }
+
+    .register-layout {
+        border-radius: 11px;
+    }
+
+    .register-form-panel {
+        padding: 28px 18px;
+    }
+
+    .register-header {
+        margin-bottom: 24px;
+    }
+
+    .register-header h1 {
+        font-size: 23px;
+    }
+
+    .register-logo {
+        width: 48px;
+        height: 48px;
+
+        font-size: 23px;
+    }
+
+    .register-page .form-group input {
+        height: 45px;
+
+        font-size: 13px;
+    }
+
+    .register-page .register-btn {
+        height: 47px;
+    }
+
+    .register-otp-input input {
+        font-size: 19px;
+
+        letter-spacing: 6px;
+    }
+}
+
+
+/* =========================================================
+   VERY SMALL MOBILE
+========================================================= */
+
+@media (max-width: 340px) {
+
+    .register-form-panel {
+        padding: 25px 15px;
+    }
+
+    .register-header h1 {
+        font-size: 21px;
+    }
+
+    .register-header p {
+        font-size: 12px;
+    }
+}

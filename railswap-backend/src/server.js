@@ -1,0 +1,235 @@
+
+import express from "express";
+import cors from "cors";
+import dotenv from "dotenv";
+import { createServer } from "http";
+import { Server } from "socket.io";
+import jwt from "jsonwebtoken";
+import User from "./models/User.js";
+import { createNotification } from "./services/notificationService.js";
+
+import connectDB from "./config/db.js";
+
+import railwayRoutes from "./routes/railwayRoutes.js";
+import authRoutes from "./routes/authRoutes.js";
+import journeyRoutes from "./routes/journeyRoutes.js";
+import exchangeRequestRoutes from "./routes/exchangeRequestRoutes.js";
+import pnrRoutes from "./routes/pnrRoutes.js";
+import adminRoutes from "./routes/adminRoutes.js";
+import notificationRoutes from "./routes/notificationRoutes.js";
+import chatRoutes from "./routes/chatRoutes.js";
+import seatSwapRoutes from "./routes/seatSwapRoutes.js";
+import { expireSeatSwapRequests } from "./controllers/seatSwapController.js";
+import ExchangeRequest from "./models/ExchangeRequest.js";
+import SeatSwapRequest from "./models/SeatSwapRequest.js";
+import SwapProposal from "./models/SwapProposal.js";
+
+dotenv.config();
+
+const app = express();
+
+const PORT = process.env.PORT || 5000;
+
+// =====================================================
+// HTTP SERVER + SOCKET.IO
+// =====================================================
+
+const httpServer = createServer(app);
+
+const io = new Server(httpServer, {
+    cors: {
+        origin: true,
+        methods: ["GET", "POST"],
+        credentials: true
+    }
+});
+
+// =====================================================
+// SOCKET AUTHENTICATION
+// =====================================================
+
+io.use(async (socket, next) => {
+    try {
+        const token = socket.handshake.auth?.token;
+
+        if (!token) {
+            return next(new Error("Authentication required"));
+        }
+
+        const decoded = jwt.verify(
+            token,
+            process.env.JWT_SECRET
+        );
+
+        const user = await User.findById(
+            decoded.userId
+        ).select("_id status");
+
+        if (!user || user.status !== "active") {
+            return next(new Error("Invalid user"));
+        }
+
+        socket.userId = user._id.toString();
+
+        next();
+
+    } catch (error) {
+        next(new Error("Invalid or expired token"));
+    }
+});
+
+// =====================================================
+// SOCKET CONNECTION
+// =====================================================
+
+io.on("connection", (socket) => {
+
+    console.log("Socket connected:", socket.userId);
+
+    socket.join(`user:${socket.userId}`);
+    socket.on("chat:join", async ({ requestId, proposalId, conversationType } = {}) => {
+        try {
+            if (conversationType === "seatswap" && proposalId) {
+                const proposal = await SwapProposal.findById(proposalId).select("requester requestOwner status");
+                const participant = proposal && [String(proposal.requester), String(proposal.requestOwner)].includes(socket.userId);
+                if (participant && ["accepted", "completed"].includes(proposal.status)) socket.join(`chat:seatswap:${proposalId}`);
+                else socket.emit("chat:error", { message: "Chat access denied." });
+                return;
+            }
+            if (!requestId) return;
+            const request = await ExchangeRequest.findById(requestId).select("requester receiver status");
+            const participant = request && [String(request.requester), String(request.receiver)].includes(socket.userId);
+            if (participant && request.status === "accepted") socket.join(`chat:${requestId}`);
+            else socket.emit("chat:error", { message: "Chat access denied." });
+        } catch { socket.emit("chat:error", { message: "Unable to join chat." }); }
+    });
+    socket.on("chat:leave", ({ requestId, proposalId, conversationType } = {}) => {
+        if (conversationType === "seatswap" && proposalId) socket.leave(`chat:seatswap:${proposalId}`);
+        if (requestId) socket.leave(`chat:${requestId}`);
+    });
+
+    socket.on("disconnect", () => {
+        console.log("Socket disconnected:", socket.userId);
+    });
+
+});
+
+// Make Socket.IO available in controllers
+app.set("io", io);
+
+// Expire unanswered requests after 24h and release 30-minute seat locks.
+import("./models/ExchangeRequest.js").then(async ({ default: ExchangeRequest }) => {
+    const Journey = (await import("./models/Journey.js")).default;
+    const sweepExpiredSwaps = async () => {
+        try {
+            const expired = await ExchangeRequest.find({ status: "pending", expiresAt: { $lte: new Date() } });
+            for (const request of expired) {
+                request.status = "cancelled";
+                request.cancellationReason = "expired";
+                await request.save();
+                await Journey.updateMany({ _id: { $in: [request.requesterJourney, request.receiverJourney] }, seatLockedUntil: { $ne: null } }, { $set: { seatLockedUntil: null } });
+                await createNotification(io, { userId: request.requester, title: "Swap request expired", message: "Your seat swap request expired because it was not answered within 24 hours.", type: "swap_expired", requestId: request._id });
+                await createNotification(io, { userId: request.receiver, title: "Swap request expired", message: "A seat swap request expired after 24 hours.", type: "swap_expired", requestId: request._id });
+                io.to(`user:${request.requester}`).emit("swap:expired", { requestId: request._id });
+                io.to(`user:${request.receiver}`).emit("swap:expired", { requestId: request._id });
+            }
+            await Journey.updateMany({ seatLockedUntil: { $lte: new Date() } }, { $set: { seatLockedUntil: null } });
+        } catch (error) { console.error("Swap expiry sweep failed:", error.message); }
+    };
+    setInterval(sweepExpiredSwaps, 60 * 1000);
+    sweepExpiredSwaps();
+});
+
+// =====================================================
+// MIDDLEWARE
+// =====================================================
+
+// Development-friendly CORS: Vite proxy is used by default, while
+// direct local API testing from localhost/127.0.0.1 remains supported.
+app.use(cors({
+    origin: (origin, callback) => {
+        if (!origin || /^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(origin)) {
+            return callback(null, true);
+        }
+        return callback(new Error(`CORS blocked origin: ${origin}`));
+    },
+    credentials: true,
+}));
+
+app.use(express.json());
+
+app.use(
+    express.urlencoded({
+        extended: true,
+    })
+);
+
+// =====================================================
+// TEST ROUTE
+// =====================================================
+
+app.get("/", (req, res) => {
+    res.json({
+        success: true,
+        message: "RailSwap Backend API is running 🚆",
+    });
+});
+
+// =====================================================
+// EXISTING API ROUTES
+// =====================================================
+
+app.use("/api/auth", authRoutes);
+app.use("/api/journeys", journeyRoutes);
+app.use("/api/exchange-requests", exchangeRequestRoutes);
+app.use("/api/pnr", pnrRoutes);
+app.use("/api/admin", adminRoutes);
+app.use("/api/notifications", notificationRoutes);
+app.use("/api/chat", chatRoutes);
+app.use("/api/seat-swap", seatSwapRoutes);
+app.use("/api/railway", railwayRoutes);
+
+// =====================================================
+// 404 HANDLER
+// =====================================================
+
+app.use((req, res) => {
+    res.status(404).json({
+        success: false,
+        message: `Route not found: ${req.method} ${req.originalUrl}`,
+    });
+});
+
+// =====================================================
+// START SERVER AFTER DATABASE CONNECTION
+// =====================================================
+
+const startServer = async () => {
+    try {
+        console.log("⏳ Connecting to MongoDB...");
+
+        await connectDB();
+
+        console.log("✅ Database ready");
+        await Promise.all([SeatSwapRequest.createIndexes(), SwapProposal.createIndexes()]);
+        const runSeatSwapExpiry = () => expireSeatSwapRequests(io).catch((error) => console.error("SeatSwap expiry sweep failed:", error.message));
+        runSeatSwapExpiry();
+        setInterval(runSeatSwapExpiry, 60 * 60 * 1000);
+
+        httpServer.listen(PORT, () => {
+            console.log(
+                `🚆 RailSwap Backend running on http://localhost:${PORT}`
+            );
+        });
+
+    } catch (error) {
+        console.error(
+            "❌ Server startup failed:",
+            error.message
+        );
+
+        process.exit(1);
+    }
+};
+
+startServer();
