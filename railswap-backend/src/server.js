@@ -31,6 +31,36 @@ const app = express();
 const PORT = process.env.PORT || 5000;
 
 // =====================================================
+// CORS CONFIGURATION
+// =====================================================
+
+const allowedOrigins = [
+    "https://railswap.pages.dev",
+    "https://5db3d86c.railswap.pages.dev",
+    "http://localhost:5173",
+    "http://127.0.0.1:5173",
+];
+
+const corsOptions = {
+    origin: (origin, callback) => {
+        // Allow requests without an Origin header
+        // and explicitly listed frontend origins.
+        if (!origin || allowedOrigins.includes(origin)) {
+            return callback(null, true);
+        }
+
+        console.error("CORS blocked origin:", origin);
+
+        return callback(new Error(`CORS blocked origin: ${origin}`));
+    },
+    credentials: true,
+    methods: ["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
+    allowedHeaders: ["Content-Type", "Authorization"],
+};
+
+app.use(cors(corsOptions));
+
+// =====================================================
 // HTTP SERVER + SOCKET.IO
 // =====================================================
 
@@ -38,10 +68,10 @@ const httpServer = createServer(app);
 
 const io = new Server(httpServer, {
     cors: {
-        origin: true,
+        origin: allowedOrigins,
         methods: ["GET", "POST"],
-        credentials: true
-    }
+        credentials: true,
+    },
 });
 
 // =====================================================
@@ -87,25 +117,60 @@ io.on("connection", (socket) => {
     console.log("Socket connected:", socket.userId);
 
     socket.join(`user:${socket.userId}`);
+
     socket.on("chat:join", async ({ requestId, proposalId, conversationType } = {}) => {
         try {
             if (conversationType === "seatswap" && proposalId) {
-                const proposal = await SwapProposal.findById(proposalId).select("requester requestOwner status");
-                const participant = proposal && [String(proposal.requester), String(proposal.requestOwner)].includes(socket.userId);
-                if (participant && ["accepted", "completed"].includes(proposal.status)) socket.join(`chat:seatswap:${proposalId}`);
-                else socket.emit("chat:error", { message: "Chat access denied." });
+                const proposal = await SwapProposal.findById(proposalId)
+                    .select("requester requestOwner status");
+
+                const participant = proposal &&
+                    [String(proposal.requester), String(proposal.requestOwner)]
+                        .includes(socket.userId);
+
+                if (participant && ["accepted", "completed"].includes(proposal.status)) {
+                    socket.join(`chat:seatswap:${proposalId}`);
+                } else {
+                    socket.emit("chat:error", {
+                        message: "Chat access denied."
+                    });
+                }
+
                 return;
             }
+
             if (!requestId) return;
-            const request = await ExchangeRequest.findById(requestId).select("requester receiver status");
-            const participant = request && [String(request.requester), String(request.receiver)].includes(socket.userId);
-            if (participant && request.status === "accepted") socket.join(`chat:${requestId}`);
-            else socket.emit("chat:error", { message: "Chat access denied." });
-        } catch { socket.emit("chat:error", { message: "Unable to join chat." }); }
+
+            const request = await ExchangeRequest.findById(requestId)
+                .select("requester receiver status");
+
+            const participant = request &&
+                [String(request.requester), String(request.receiver)]
+                    .includes(socket.userId);
+
+            if (participant && request.status === "accepted") {
+                socket.join(`chat:${requestId}`);
+            } else {
+                socket.emit("chat:error", {
+                    message: "Chat access denied."
+                });
+            }
+
+        } catch {
+            socket.emit("chat:error", {
+                message: "Unable to join chat."
+            });
+        }
     });
+
     socket.on("chat:leave", ({ requestId, proposalId, conversationType } = {}) => {
-        if (conversationType === "seatswap" && proposalId) socket.leave(`chat:seatswap:${proposalId}`);
-        if (requestId) socket.leave(`chat:${requestId}`);
+        if (conversationType === "seatswap" && proposalId) {
+            socket.leave(`chat:seatswap:${proposalId}`);
+        }
+
+        if (requestId) {
+            socket.leave(`chat:${requestId}`);
+        }
     });
 
     socket.on("disconnect", () => {
@@ -117,25 +182,76 @@ io.on("connection", (socket) => {
 // Make Socket.IO available in controllers
 app.set("io", io);
 
-// Expire unanswered requests after 24h and release 30-minute seat locks.
+// =====================================================
+// EXPIRED REQUEST CLEANUP
+// =====================================================
+
 import("./models/ExchangeRequest.js").then(async ({ default: ExchangeRequest }) => {
     const Journey = (await import("./models/Journey.js")).default;
+
     const sweepExpiredSwaps = async () => {
         try {
-            const expired = await ExchangeRequest.find({ status: "pending", expiresAt: { $lte: new Date() } });
+            const expired = await ExchangeRequest.find({
+                status: "pending",
+                expiresAt: { $lte: new Date() }
+            });
+
             for (const request of expired) {
                 request.status = "cancelled";
                 request.cancellationReason = "expired";
+
                 await request.save();
-                await Journey.updateMany({ _id: { $in: [request.requesterJourney, request.receiverJourney] }, seatLockedUntil: { $ne: null } }, { $set: { seatLockedUntil: null } });
-                await createNotification(io, { userId: request.requester, title: "Swap request expired", message: "Your seat swap request expired because it was not answered within 24 hours.", type: "swap_expired", requestId: request._id });
-                await createNotification(io, { userId: request.receiver, title: "Swap request expired", message: "A seat swap request expired after 24 hours.", type: "swap_expired", requestId: request._id });
-                io.to(`user:${request.requester}`).emit("swap:expired", { requestId: request._id });
-                io.to(`user:${request.receiver}`).emit("swap:expired", { requestId: request._id });
+
+                await Journey.updateMany(
+                    {
+                        _id: {
+                            $in: [
+                                request.requesterJourney,
+                                request.receiverJourney
+                            ]
+                        },
+                        seatLockedUntil: { $ne: null }
+                    },
+                    {
+                        $set: { seatLockedUntil: null }
+                    }
+                );
+
+                await createNotification(io, {
+                    userId: request.requester,
+                    title: "Swap request expired",
+                    message: "Your seat swap request expired because it was not answered within 24 hours.",
+                    type: "swap_expired",
+                    requestId: request._id
+                });
+
+                await createNotification(io, {
+                    userId: request.receiver,
+                    title: "Swap request expired",
+                    message: "A seat swap request expired after 24 hours.",
+                    type: "swap_expired",
+                    requestId: request._id
+                });
+
+                io.to(`user:${request.requester}`).emit("swap:expired", {
+                    requestId: request._id
+                });
+
+                io.to(`user:${request.receiver}`).emit("swap:expired", {
+                    requestId: request._id
+                });
             }
-            await Journey.updateMany({ seatLockedUntil: { $lte: new Date() } }, { $set: { seatLockedUntil: null } });
-        } catch (error) { console.error("Swap expiry sweep failed:", error.message); }
+
+            await Journey.updateMany(
+                { seatLockedUntil: { $lte: new Date() } },
+                { $set: { seatLockedUntil: null } }
+            );
+
+        } catch (error) {
+            console.error("Swap expiry sweep failed:", error.message);
+        }
     };
+
     setInterval(sweepExpiredSwaps, 60 * 1000);
     sweepExpiredSwaps();
 });
@@ -143,18 +259,6 @@ import("./models/ExchangeRequest.js").then(async ({ default: ExchangeRequest }) 
 // =====================================================
 // MIDDLEWARE
 // =====================================================
-
-// Development-friendly CORS: Vite proxy is used by default, while
-// direct local API testing from localhost/127.0.0.1 remains supported.
-app.use(cors({
-    origin: (origin, callback) => {
-        if (!origin || /^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(origin)) {
-            return callback(null, true);
-        }
-        return callback(new Error(`CORS blocked origin: ${origin}`));
-    },
-    credentials: true,
-}));
 
 app.use(express.json());
 
@@ -211,14 +315,24 @@ const startServer = async () => {
         await connectDB();
 
         console.log("✅ Database ready");
-        await Promise.all([SeatSwapRequest.createIndexes(), SwapProposal.createIndexes()]);
-        const runSeatSwapExpiry = () => expireSeatSwapRequests(io).catch((error) => console.error("SeatSwap expiry sweep failed:", error.message));
+
+        await Promise.all([
+            SeatSwapRequest.createIndexes(),
+            SwapProposal.createIndexes()
+        ]);
+
+        const runSeatSwapExpiry = () =>
+            expireSeatSwapRequests(io).catch((error) =>
+                console.error("SeatSwap expiry sweep failed:", error.message)
+            );
+
         runSeatSwapExpiry();
+
         setInterval(runSeatSwapExpiry, 60 * 60 * 1000);
 
-        httpServer.listen(PORT, () => {
+        httpServer.listen(PORT, "0.0.0.0", () => {
             console.log(
-                `🚆 RailSwap Backend running on http://localhost:${PORT}`
+                `🚆 RailSwap Backend running on port ${PORT}`
             );
         });
 
