@@ -118,28 +118,6 @@ const sendEmail = async (recipient, otp, purpose) => {
     try {
         const gmail = getGmailClient();
 
-        // Check actual authenticated Gmail account.
-        const profile = await gmail.users.getProfile({
-            userId: "me",
-        });
-
-        const authenticatedEmail = String(
-            profile.data.emailAddress || ""
-        ).toLowerCase();
-
-        console.info("[RailSwap] Gmail authenticated account:", {
-            account: maskEmail(authenticatedEmail),
-            configuredSender: maskEmail(sender),
-            accountMatches:
-                authenticatedEmail === sender,
-        });
-
-        if (authenticatedEmail && authenticatedEmail !== sender) {
-            console.warn(
-                "[RailSwap] WARNING: GMAIL_USER does not match the authenticated Gmail account. Check Gmail Send As configuration."
-            );
-        }
-
         const { subject, html, text } =
             getEmailContent(otp, purpose);
 
@@ -173,7 +151,9 @@ const sendEmail = async (recipient, otp, purpose) => {
         const raw = Buffer.from(mimeMessage, "utf8")
             .toString("base64url");
 
-        // Send email.
+        // Only Gmail send API is used.
+        // No profile or message-read permissions required.
+
         const response = await gmail.users.messages.send({
             userId: "me",
             requestBody: { raw },
@@ -181,39 +161,17 @@ const sendEmail = async (recipient, otp, purpose) => {
 
         const messageId = response.data.id;
 
+        if (!messageId) {
+            throw new Error(
+                "Gmail API did not return a message ID."
+            );
+        }
+
         console.info("[RailSwap] Gmail API accepted message:", {
             messageId,
             threadId: response.data.threadId,
             recipient: maskEmail(email),
             purpose,
-        });
-
-        // Fetch sent-message metadata for verification.
-        const sentMessage = await gmail.users.messages.get({
-            userId: "me",
-            id: messageId,
-            format: "metadata",
-            metadataHeaders: [
-                "To",
-                "From",
-                "Subject",
-            ],
-        });
-
-        const headers = sentMessage.data.payload?.headers || [];
-
-        const getHeader = (name) =>
-            headers.find(
-                (header) =>
-                    header.name?.toLowerCase() === name.toLowerCase()
-            )?.value || "";
-
-        console.info("[RailSwap] Gmail sent-message metadata:", {
-            messageId,
-            to: maskEmail(getHeader("To")),
-            from: maskEmail(getHeader("From")),
-            subject: getHeader("Subject"),
-            labels: sentMessage.data.labelIds || [],
         });
 
         return {
