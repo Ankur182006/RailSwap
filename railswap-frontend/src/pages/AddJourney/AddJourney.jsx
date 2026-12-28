@@ -36,6 +36,20 @@ const berthColors = {
   SIDE_UPPER: "side-upper"
 };
 
+const getPreferenceOptions = (seatClass) => {
+  const options = {
+    SL: ["ANY", "LOWER", "MIDDLE", "UPPER", "SIDE_LOWER", "SIDE_UPPER"],
+    "3A": ["ANY", "LOWER", "MIDDLE", "UPPER", "SIDE_LOWER", "SIDE_UPPER"],
+    "3E": ["ANY", "LOWER", "MIDDLE", "UPPER", "SIDE_LOWER", "SIDE_UPPER"],
+    "2A": ["ANY", "LOWER", "UPPER", "SIDE_LOWER", "SIDE_UPPER"],
+    "1A": ["ANY", "LOWER", "UPPER"],
+    CC: ["ANY", "WINDOW", "MIDDLE", "AISLE"],
+    EC: ["ANY", "WINDOW", "AISLE"],
+    "2S": ["ANY", "WINDOW", "MIDDLE", "AISLE"]
+  };
+  return options[seatClass] || ["ANY"];
+};
+
 function buildBerthRows(seatClass) {
   const config = classInfo[seatClass];
   const rows = [];
@@ -84,14 +98,18 @@ function buildChairRows(seatClass) {
   let number = 1;
 
   return Array.from({ length: config.rows }, () => {
-    const left = Array.from({ length: config.left }, () => ({
+    const left = Array.from({ length: config.left }, (_, index) => ({
       number: number++,
-      type: "SEAT"
+      type: config.left === 3
+        ? ["WINDOW", "MIDDLE", "AISLE"][index]
+        : ["WINDOW", "AISLE"][index]
     }));
 
-    const right = Array.from({ length: config.right }, () => ({
+    const right = Array.from({ length: config.right }, (_, index) => ({
       number: number++,
-      type: "SEAT"
+      type: config.right === 2
+        ? ["AISLE", "WINDOW"][index]
+        : ["WINDOW"][index]
     }));
 
     return { left, right };
@@ -121,10 +139,10 @@ function Seat({ seat, selected, onClick, chair = false }) {
       type="button"
       title={`Seat ${seat.number} - ${seat.type.replaceAll("_", " ")}`}
       aria-pressed={selected}
-      className={`aj-map-seat ${chair ? "chair-seat" : ""} ${berthColors[seat.type] || ""} ${selected ? "selected" : ""}`}
+      className={`aj-map-seat ${chair ? "chair-seat" : ""} ${berthColors[seat.type] || ""} ${chair ? `position-${seat.type.toLowerCase()}` : ""} ${selected ? "selected" : ""}`}
       onClick={() => onClick(seat)}
     >
-      {chair && <span className="aj-chair-symbol">▣</span>}
+      {chair && <span className="aj-chair-symbol">{seat.type === "WINDOW" ? "W" : seat.type === "AISLE" ? "A" : "M"}</span>}
       <strong>{seat.number}</strong>
       {!chair && <small>{seat.type.replaceAll("_", " ")}</small>}
     </button>
@@ -314,7 +332,8 @@ export default function AddJourney() {
       ...prev,
       seatClass: value,
       seatNumber: "",
-      berthType: "UNKNOWN"
+      berthType: "UNKNOWN",
+      seatPreference: "ANY"
     }));
   };
 
@@ -484,14 +503,14 @@ export default function AddJourney() {
               </label>
 
               <div className="aj-selected-info">
-                <span>YOUR SELECTED BERTH</span>
+                <span>{classInfo[form.seatClass].kind === "chair" ? "YOUR SELECTED SEAT" : "YOUR SELECTED BERTH"}</span>
                 <strong>
                   {form.seatNumber
                     ? `${form.coach || "Coach"} / ${form.seatNumber}`
                     : "No seat selected"}
                 </strong>
                 <small>
-                  {form.berthType.replaceAll("_", " ")}
+                  {form.berthType === "UNKNOWN" ? "Select a seat" : form.berthType.replaceAll("_", " ")}
                 </small>
               </div>
             </div>
@@ -510,39 +529,71 @@ export default function AddJourney() {
 
               <div className="aj-map-legend">
                 {classInfo[form.seatClass].kind === "chair" ? (
-                  <span><i className="legend-seat" /> Passenger seat</span>
+                  <>
+                    <span>
+                      <i className="legend-seat" />
+                      Seat
+                    </span>
+
+                    <span className="aj-position-key">
+                      W Window · M Middle · A Aisle
+                    </span>
+                  </>
                 ) : (
                   <>
-                    <span><i className="legend-lower" /> Lower berth</span>
+                    <span>
+                      <i className="legend-lower" />
+                      Lower berth
+                    </span>
+
                     {classInfo[form.seatClass].kind === "three-tier" && (
-                      <span><i className="legend-middle" /> Middle berth</span>
+                      <span>
+                        <i className="legend-middle" />
+                        Middle berth
+                      </span>
                     )}
-                    <span><i className="legend-upper" /> Upper berth</span>
+
+                    <span>
+                      <i className="legend-upper" />
+                      Upper berth
+                    </span>
+
                     {classInfo[form.seatClass].kind !== "first-ac" && (
                       <>
-                        <span><i className="legend-side-upper" /> Side upper</span>
-                        <span><i className="legend-side-lower" /> Side lower</span>
+                        <span>
+                          <i className="legend-side-upper" />
+                          Side upper
+                        </span>
+
+                        <span>
+                          <i className="legend-side-lower" />
+                          Side lower
+                        </span>
                       </>
                     )}
                   </>
                 )}
-                <span><i className="legend-selected" /> Selected</span>
+
+                <span>
+                  <i className="legend-selected" />
+                  Selected
+                </span>
               </div>
 
               <p className="aj-map-disclaimer">
-                Illustrative class-based layout. Confirm the seat number
-                and position against your actual railway ticket.
+                Illustrative seat-position guide only. Always confirm the seat number
+                and position printed on your actual railway ticket.
               </p>
             </div>
 
             <label className="aj-form-field aj-preference">
-              <span>Preferred berth</span>
+              <span>{classInfo[form.seatClass].kind === "chair" ? "Preferred seat position" : "Preferred berth"}</span>
               <select
                 name="seatPreference"
                 value={form.seatPreference}
                 onChange={update}
               >
-                {["ANY", "LOWER", "MIDDLE", "UPPER", "SIDE_LOWER", "SIDE_UPPER"].map(item => (
+                {getPreferenceOptions(form.seatClass).map(item => (
                   <option key={item} value={item}>
                     {item.replaceAll("_", " ")}
                   </option>
