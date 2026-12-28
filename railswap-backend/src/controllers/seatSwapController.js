@@ -129,19 +129,18 @@ export const getMySeatSwapData = async (req, res) => {
       .sort({ createdAt: -1 })
       .lean();
 
-    // Match received proposals by both the denormalized requestOwner field and
-    // the owner's actual request IDs. The second condition also handles older
-    // proposal records created before requestOwner was consistently populated.
+    // Received proposals belong to the owner of the referenced SeatSwap request.
+    // Include requestOwner for current records and request IDs for legacy records.
     const ownRequestIds = requests.map((request) => request._id);
-    const [received, sent] = await Promise.all([
-      SwapProposal.find({
-        $or: [
-          { requestOwner: req.user._id },
-          ...(ownRequestIds.length ? [{ request: { $in: ownRequestIds } }] : [])
-        ]
-      })
+    const receivedFilter = ownRequestIds.length
+      ? { $or: [{ requestOwner: req.user._id }, { request: { $in: ownRequestIds } }] }
+      : { requestOwner: req.user._id };
+
+    const [receivedRaw, sent] = await Promise.all([
+      SwapProposal.find(receivedFilter)
         .populate("request", "requestCode trainNumber trainName seatClass journeyDate boardingStation destinationStation coachNumber seatNumber berthType preferredBerthType status")
         .populate("requester", "name")
+        .populate("requestOwner", "name")
         .populate("proposerJourney", "trainNumber trainName journeyDate fromStation toStation coach seatNumber berthType seatClass")
         .sort({ createdAt: -1 })
         .lean(),
@@ -152,6 +151,13 @@ export const getMySeatSwapData = async (req, res) => {
         .sort({ createdAt: -1 })
         .lean()
     ]);
+    // Defensive ownership check prevents unrelated records from appearing in Received.
+    const ownRequestIdSet = new Set(ownRequestIds.map((id) => String(id)));
+    const received = receivedRaw.filter((proposal) =>
+      String(proposal.requestOwner?._id || proposal.requestOwner || "") === String(req.user._id) ||
+      ownRequestIdSet.has(String(proposal.request?._id || proposal.request || ""))
+    );
+
     const completed = [...received, ...sent].filter(p => ["accepted", "completed"].includes(p.status));
     return res.json({ success: true, requests, receivedProposals: received, sentProposals: sent, completedSwaps: completed });
   } catch (error) {

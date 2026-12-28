@@ -53,6 +53,7 @@ export default function MySwaps() {
     const [loading, setLoading] = useState(true);
     const [activeTab, setActiveTab] = useState("all");
     const [savingProposalId, setSavingProposalId] = useState("");
+    const [savingCompletionId, setSavingCompletionId] = useState("");
 
     useEffect(() => {
         let live = true;
@@ -111,6 +112,23 @@ export default function MySwaps() {
             setError(err?.message || `Unable to ${action} proposal.`);
         } finally {
             setSavingProposalId("");
+        }
+    };
+
+    const handleCompletion = async (proposalId) => {
+        if (!proposalId || savingCompletionId) return;
+        const confirmed = window.confirm("Confirm that you and the other passenger have completed your coordination?");
+        if (!confirmed) return;
+        try {
+            setSavingCompletionId(proposalId);
+            setError("");
+            await api.completeSeatSwap(proposalId);
+            const refreshed = await api.getSeatSwapDashboard();
+            setData(refreshed);
+        } catch (err) {
+            setError(err?.message || "Unable to confirm completion.");
+        } finally {
+            setSavingCompletionId("");
         }
     };
 
@@ -312,10 +330,36 @@ export default function MySwaps() {
                                                         <span>{dateLabel(item.date)}</span>
                                                     </div>
 
+                                                    {item.type === "proposal" && (
+                                                        <div className="swap-record-message">
+                                                            <strong>Exchange:</strong>{" "}
+                                                            {item.request?.coachNumber || "—"}/{item.request?.seatNumber || "—"}
+                                                            {" ↔ "}
+                                                            {item.proposerJourney?.coach || item.coachNumber || "—"}/{item.proposerJourney?.seatNumber || item.seatNumber || "—"}
+                                                            {item.swapCode && <div><strong>Swap ID:</strong> {item.swapCode}</div>}
+                                                        </div>
+                                                    )}
+
                                                     {item.message && (
                                                         <p className="swap-record-message">
                                                             {item.message}
                                                         </p>
+                                                    )}
+
+                                                    {item.type === "proposal" && getStatus(item.status) === "accepted" && (
+                                                        <div className="swap-record-actions">
+                                                            <button
+                                                                type="button"
+                                                                className="swap-record-action accept"
+                                                                disabled={Boolean(item.direction === "Received" ? item.requestOwnerCompletedAt : item.requesterCompletedAt) || savingCompletionId === item._id}
+                                                                onClick={() => handleCompletion(item._id)}
+                                                            >
+                                                                {savingCompletionId === item._id ? "Please wait…" : (item.direction === "Received" ? item.requestOwnerCompletedAt : item.requesterCompletedAt) ? "Your confirmation recorded" : "Confirm coordination completed"}
+                                                            </button>
+                                                            <span className="swap-record-message">
+                                                                Other passenger: {(item.direction === "Received" ? item.requesterCompletedAt : item.requestOwnerCompletedAt) ? "Confirmed" : "Pending"}
+                                                            </span>
+                                                        </div>
                                                     )}
 
                                                     {item.type === "proposal" && item.direction === "Received" && (
