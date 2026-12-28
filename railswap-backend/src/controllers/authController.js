@@ -2,6 +2,7 @@
 import bcrypt from "bcryptjs";
 import jwt from "jsonwebtoken";
 import User from "../models/User.js";
+import PendingRegistration from "../models/PendingRegistration.js";
 import {
     randomInt,
     createHash,
@@ -73,11 +74,11 @@ const getUserResponse = (user) => {
 // REGISTER
 // ======================================
 
+
 export const register = async (req, res) => {
     try {
-        const { name, email, mobile, password } = req.body;
+        const { name, email, mobile, password } = req.body || {};
 
-        // Required fields
         if (
             !name?.trim() ||
             !email?.trim() ||
@@ -90,22 +91,17 @@ export const register = async (req, res) => {
             });
         }
 
-        // Clean input values
         const cleanName = String(name).trim();
         const cleanEmail = String(email).trim().toLowerCase();
         const cleanMobile = String(mobile).replace(/\s+/g, "");
 
-        // EMAIL VALIDATION
-        if (
-            !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmail)
-        ) {
+        if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmail)) {
             return res.status(400).json({
                 success: false,
                 message: "Enter a valid email address.",
             });
         }
 
-        // MOBILE VALIDATION
         if (!/^\+?[0-9]{10,15}$/.test(cleanMobile)) {
             return res.status(400).json({
                 success: false,
@@ -113,7 +109,6 @@ export const register = async (req, res) => {
             });
         }
 
-        // PASSWORD VALIDATION
         if (String(password).length < 8) {
             return res.status(400).json({
                 success: false,
@@ -121,7 +116,7 @@ export const register = async (req, res) => {
             });
         }
 
-        // CHECK EXISTING USER
+        // Check permanent users.
         const existingUser = await User.findOne({
             $or: [
                 { email: cleanEmail },
@@ -139,58 +134,73 @@ export const register = async (req, res) => {
             });
         }
 
-        // GENERATE EMAIL OTP
+        // Generate registration OTP.
         const otpCode = generateOTP();
 
-        // CREATE USER
-        const user = await User.create({
+        // Remove any older pending registration using same email/mobile.
+        await PendingRegistration.deleteMany({
+            $or: [
+                { email: cleanEmail },
+                { mobile: cleanMobile },
+            ],
+        });
+
+        // Save details only in temporary collection.
+        const pending = await PendingRegistration.create({
             name: cleanName,
             email: cleanEmail,
             mobile: cleanMobile,
-            password: await bcrypt.hash(password, 10),
-            role: "user",
-            status: "active",
-            isEmailVerified: false,
-            isMobileVerified: false,
+            password: await bcrypt.hash(String(password), 10),
 
             otp: {
                 code: hashOTP(otpCode),
                 expiresAt: new Date(Date.now() + 5 * 60 * 1000),
-                purpose: "registration",
-                channel: "email",
                 sentAt: new Date(),
                 attempts: 0,
             },
+
+            registrationExpiresAt: new Date(
+                Date.now() + 24 * 60 * 60 * 1000
+            ),
         });
 
-        // SEND EMAIL OTP
+        // Deliver OTP.
         try {
             await deliverOtp({
                 channel: "email",
-                recipient: user.email,
+                recipient: cleanEmail,
                 otp: otpCode,
                 purpose: "registration",
             });
         } catch (deliveryError) {
-            await User.deleteOne({ _id: user._id });
+            await PendingRegistration.deleteOne({
+                _id: pending._id,
+            });
 
             console.error("Registration email error:", deliveryError);
 
             return res.status(502).json({
                 success: false,
-                message: `Email OTP delivery failed. ${deliveryError.message}`,
+                message: "Email OTP delivery failed. Please try again.",
             });
         }
 
         return res.status(201).json({
             success: true,
-            message: "Email OTP sent. Verify your email to activate your account.",
-            userId: user._id,
+            message: "Email OTP sent. Verify your email to complete registration.",
+            userId: pending._id,
             channel: "email",
         });
 
     } catch (error) {
         console.error("Register error:", error);
+
+        if (error?.code === 11000) {
+            return res.status(409).json({
+                success: false,
+                message: "This email or mobile number is already being registered.",
+            });
+        }
 
         return res.status(500).json({
             success: false,
@@ -203,6 +213,7 @@ export const register = async (req, res) => {
 // VERIFY REGISTRATION OTP
 // ======================================
 
+
 export const verifyOTP = async (req, res) => {
     try {
         const {
@@ -210,45 +221,55 @@ export const verifyOTP = async (req, res) => {
             email,
             otp,
             channel = "email",
-        } = req.body;
+        } = req.body || {};
 
         if ((!userId && !email) || !otp || channel !== "email") {
             return res.status(400).json({
                 success: false,
-                message: "User, channel and OTP are required.",
+                message: "Registration, email channel and OTP are required.",
             });
         }
 
-        const user = userId
-            ? await User.findById(userId)
-            : await User.findOne({
-                email: String(email).toLowerCase().trim(),
+        const pending = userId
+            ? await PendingRegistration.findById(userId)
+            : await PendingRegistration.findOne({
+                email: String(email).trim().toLowerCase(),
             });
 
-        if (!user) {
+        if (!pending) {
             return res.status(404).json({
                 success: false,
-                message: "User not found.",
+                message: "Pending registration not found. Please register again.",
             });
         }
 
+        // Check registration expiry.
         if (
-            user.otp?.purpose !== "registration" ||
-            user.otp?.channel !== channel ||
-            !user.otp?.code
+            pending.registrationExpiresAt &&
+            pending.registrationExpiresAt < new Date()
         ) {
+            await PendingRegistration.deleteOne({
+                _id: pending._id,
+            });
+
+            return res.status(410).json({
+                success: false,
+                message: "Registration session expired. Please register again.",
+            });
+        }
+
+        if (!pending.otp?.code || !pending.otp?.expiresAt) {
             return res.status(400).json({
                 success: false,
-                message: "No active OTP for this channel. Request a new OTP.",
+                message: "No active OTP. Please request a new OTP.",
             });
         }
 
-        if (
-            !user.otp.expiresAt ||
-            user.otp.expiresAt < new Date()
-        ) {
-            user.otp.code = null;
-            await user.save();
+        // Check OTP expiry.
+        if (pending.otp.expiresAt < new Date()) {
+            pending.otp.code = null;
+            pending.otp.expiresAt = null;
+            await pending.save();
 
             return res.status(400).json({
                 success: false,
@@ -256,10 +277,11 @@ export const verifyOTP = async (req, res) => {
             });
         }
 
-        if ((user.otp.attempts || 0) >= 5) {
-            user.otp.code = null;
-            user.otp.expiresAt = null;
-            await user.save();
+        // Maximum 5 attempts.
+        if ((pending.otp.attempts || 0) >= 5) {
+            pending.otp.code = null;
+            pending.otp.expiresAt = null;
+            await pending.save();
 
             return res.status(429).json({
                 success: false,
@@ -267,9 +289,12 @@ export const verifyOTP = async (req, res) => {
             });
         }
 
-        if (!otpMatches(user.otp.code, String(otp).trim())) {
-            user.otp.attempts = (user.otp.attempts || 0) + 1;
-            await user.save();
+        // Verify OTP.
+        if (!otpMatches(pending.otp.code, String(otp).trim())) {
+            pending.otp.attempts =
+                (pending.otp.attempts || 0) + 1;
+
+            await pending.save();
 
             return res.status(400).json({
                 success: false,
@@ -277,25 +302,45 @@ export const verifyOTP = async (req, res) => {
             });
         }
 
-        user.isEmailVerified = true;
+        // Final duplicate check.
+        const existingUser = await User.findOne({
+            $or: [
+                { email: pending.email },
+                { mobile: pending.mobile },
+            ],
+        });
 
-        user.otp.code = null;
-        user.otp.expiresAt = null;
-        user.otp.purpose = null;
-        user.otp.channel = null;
-        user.otp.attempts = 0;
+        if (existingUser) {
+            await PendingRegistration.deleteOne({
+                _id: pending._id,
+            });
 
-        await user.save();
-
-        if (!user.isEmailVerified) {
-            return res.status(200).json({
-                success: true,
-                emailVerified: false,
-                mobileVerified: false,
-                nextChannel: "email",
-                message: "Email verification is required.",
+            return res.status(409).json({
+                success: false,
+                message:
+                    existingUser.email === pending.email
+                        ? "An account with this email already exists."
+                        : "An account with this mobile number already exists.",
             });
         }
+
+        // IMPORTANT:
+        // Permanent User account is created only after valid OTP.
+        const user = await User.create({
+            name: pending.name,
+            email: pending.email,
+            mobile: pending.mobile,
+            password: pending.password,
+            role: "user",
+            status: "active",
+            isEmailVerified: true,
+            isMobileVerified: false,
+        });
+
+        // Remove temporary registration.
+        await PendingRegistration.deleteOne({
+            _id: pending._id,
+        });
 
         return res.status(200).json({
             success: true,
@@ -309,6 +354,13 @@ export const verifyOTP = async (req, res) => {
     } catch (error) {
         console.error("Verify registration OTP error:", error);
 
+        if (error?.code === 11000) {
+            return res.status(409).json({
+                success: false,
+                message: "An account with this email or mobile number already exists.",
+            });
+        }
+
         return res.status(500).json({
             success: false,
             message: "Server error while verifying OTP.",
@@ -316,9 +368,11 @@ export const verifyOTP = async (req, res) => {
     }
 };
 
+
 // ======================================
 // SEND REGISTRATION OTP
 // ======================================
+
 
 export const sendOTP = async (req, res) => {
     try {
@@ -326,54 +380,46 @@ export const sendOTP = async (req, res) => {
             userId,
             email,
             channel = "email",
-        } = req.body;
+        } = req.body || {};
 
         if ((!userId && !email) || channel !== "email") {
             return res.status(400).json({
                 success: false,
-                message: "User and valid channel are required.",
+                message: "Pending registration and email channel are required.",
             });
         }
 
-        const user = userId
-            ? await User.findById(userId)
-            : await User.findOne({
-                email: String(email).toLowerCase().trim(),
+        const pending = userId
+            ? await PendingRegistration.findById(userId)
+            : await PendingRegistration.findOne({
+                email: String(email).trim().toLowerCase(),
             });
 
-        if (!user) {
+        if (!pending) {
             return res.status(404).json({
                 success: false,
-                message: "User not found.",
-            });
-        }
-
-        if (channel === "email" && user.isEmailVerified) {
-            return res.status(400).json({
-                success: false,
-                message: "Email already verified.",
-            });
-        }
-
-        if (channel === "mobile" && user.isMobileVerified) {
-            return res.status(400).json({
-                success: false,
-                message: "Mobile already verified.",
-            });
-        }
-
-        if (channel === "mobile" && !user.isEmailVerified) {
-            return res.status(403).json({
-                success: false,
-                message: "Verify email before requesting mobile OTP.",
+                message: "Pending registration not found. Please register again.",
             });
         }
 
         if (
-            user.otp?.purpose === "registration" &&
-            user.otp.channel === channel &&
-            user.otp.sentAt &&
-            Date.now() - new Date(user.otp.sentAt).getTime() < 30000
+            pending.registrationExpiresAt &&
+            pending.registrationExpiresAt < new Date()
+        ) {
+            await PendingRegistration.deleteOne({
+                _id: pending._id,
+            });
+
+            return res.status(410).json({
+                success: false,
+                message: "Registration session expired. Please register again.",
+            });
+        }
+
+        // Resend cooldown: 30 seconds.
+        if (
+            pending.otp?.sentAt &&
+            Date.now() - new Date(pending.otp.sentAt).getTime() < 30000
         ) {
             return res.status(429).json({
                 success: false,
@@ -381,41 +427,42 @@ export const sendOTP = async (req, res) => {
             });
         }
 
-        const code = generateOTP();
+        const otpCode = generateOTP();
 
-        user.otp = {
-            code: hashOTP(code),
+        pending.otp = {
+            code: hashOTP(otpCode),
             expiresAt: new Date(Date.now() + 5 * 60 * 1000),
-            purpose: "registration",
-            channel,
             sentAt: new Date(),
             attempts: 0,
         };
 
-        await user.save();
+        await pending.save();
 
         try {
             await deliverOtp({
-                channel,
-                recipient: channel === "email" ? user.email : user.mobile,
-                otp: code,
+                channel: "email",
+                recipient: pending.email,
+                otp: otpCode,
                 purpose: "registration",
             });
-        } catch (err) {
-            user.otp.code = null;
-            user.otp.expiresAt = null;
-            await user.save();
+        } catch (deliveryError) {
+            pending.otp.code = null;
+            pending.otp.expiresAt = null;
+
+            await pending.save();
+
+            console.error("Resend registration OTP error:", deliveryError);
 
             return res.status(502).json({
                 success: false,
-                message: `Unable to deliver ${channel} OTP. ${err.message}`,
+                message: "Unable to deliver email OTP. Please try again.",
             });
         }
 
         return res.status(200).json({
             success: true,
-            channel,
-            message: `OTP sent to your ${channel}.`,
+            channel: "email",
+            message: "OTP sent to your email.",
         });
 
     } catch (error) {
