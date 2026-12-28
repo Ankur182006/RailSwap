@@ -30,7 +30,23 @@ const getEmailContent = (otp, purpose) => {
         </div>
     `;
 
-    return { subject, html };
+    const text =
+        `Your RailSwap OTP is ${otp}. ` +
+        "It expires in 5 minutes. Do not share it with anyone.";
+
+    return { subject, html, text };
+};
+
+// =====================================================
+// EMAIL MASKING FOR SAFE LOGGING
+// =====================================================
+
+const maskEmail = (email) => {
+    const [name, domain] = String(email || "").split("@");
+
+    if (!name || !domain) return "invalid-email";
+
+    return `${name.slice(0, 2)}***@${domain}`;
 };
 
 // =====================================================
@@ -77,76 +93,149 @@ const getGmailClient = () => {
 // =====================================================
 
 const sendEmail = async (recipient, otp, purpose) => {
-    const email = String(recipient || "").trim().toLowerCase();
+    const email = String(recipient || "")
+        .trim()
+        .toLowerCase();
 
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
         throw new Error("A valid recipient email address is required.");
     }
 
-    const sender = String(process.env.GMAIL_USER || "").trim();
+    const sender = String(process.env.GMAIL_USER || "")
+        .trim()
+        .toLowerCase();
 
-    const { subject, html } = getEmailContent(otp, purpose);
+    if (!sender) {
+        throw new Error("GMAIL_USER is not configured.");
+    }
 
-    const text =
-        `Your RailSwap OTP is ${otp}. ` +
-        "It expires in 5 minutes. Do not share it with anyone.";
-
-    // Multipart MIME email
-    const boundary = `railswap_${Date.now()}_${Math.random()
-        .toString(16)
-        .slice(2)}`;
-
-    const mimeMessage = [
-        `From: RailSwap <${sender}>`,
-        `To: ${email}`,
-        `Subject: ${subject}`,
-        "MIME-Version: 1.0",
-        `Content-Type: multipart/alternative; boundary="${boundary}"`,
-        "",
-        `--${boundary}`,
-        'Content-Type: text/plain; charset="UTF-8"',
-        "Content-Transfer-Encoding: 8bit",
-        "",
-        text,
-        "",
-        `--${boundary}`,
-        'Content-Type: text/html; charset="UTF-8"',
-        "Content-Transfer-Encoding: 8bit",
-        "",
-        html,
-        "",
-        `--${boundary}--`,
-    ].join("\r\n");
-
-    const raw = Buffer.from(mimeMessage, "utf8")
-        .toString("base64url");
+    console.info("[RailSwap] OTP delivery started:", {
+        recipient: maskEmail(email),
+        sender: maskEmail(sender),
+        purpose,
+    });
 
     try {
         const gmail = getGmailClient();
 
+        // Check actual authenticated Gmail account.
+        const profile = await gmail.users.getProfile({
+            userId: "me",
+        });
+
+        const authenticatedEmail = String(
+            profile.data.emailAddress || ""
+        ).toLowerCase();
+
+        console.info("[RailSwap] Gmail authenticated account:", {
+            account: maskEmail(authenticatedEmail),
+            configuredSender: maskEmail(sender),
+            accountMatches:
+                authenticatedEmail === sender,
+        });
+
+        if (authenticatedEmail && authenticatedEmail !== sender) {
+            console.warn(
+                "[RailSwap] WARNING: GMAIL_USER does not match the authenticated Gmail account. Check Gmail Send As configuration."
+            );
+        }
+
+        const { subject, html, text } =
+            getEmailContent(otp, purpose);
+
+        const boundary =
+            `railswap_${Date.now()}_${Math.random()
+                .toString(16)
+                .slice(2)}`;
+
+        const mimeMessage = [
+            `From: RailSwap <${sender}>`,
+            `To: ${email}`,
+            `Subject: ${subject}`,
+            "MIME-Version: 1.0",
+            `Content-Type: multipart/alternative; boundary="${boundary}"`,
+            "",
+            `--${boundary}`,
+            'Content-Type: text/plain; charset="UTF-8"',
+            "Content-Transfer-Encoding: 8bit",
+            "",
+            text,
+            "",
+            `--${boundary}`,
+            'Content-Type: text/html; charset="UTF-8"',
+            "Content-Transfer-Encoding: 8bit",
+            "",
+            html,
+            "",
+            `--${boundary}--`,
+        ].join("\r\n");
+
+        const raw = Buffer.from(mimeMessage, "utf8")
+            .toString("base64url");
+
+        // Send email.
         const response = await gmail.users.messages.send({
             userId: "me",
             requestBody: { raw },
         });
 
-        console.info(
-            "[RailSwap] Gmail API accepted OTP email:",
-            response.data.id
-        );
+        const messageId = response.data.id;
+
+        console.info("[RailSwap] Gmail API accepted message:", {
+            messageId,
+            threadId: response.data.threadId,
+            recipient: maskEmail(email),
+            purpose,
+        });
+
+        // Fetch sent-message metadata for verification.
+        const sentMessage = await gmail.users.messages.get({
+            userId: "me",
+            id: messageId,
+            format: "metadata",
+            metadataHeaders: [
+                "To",
+                "From",
+                "Subject",
+            ],
+        });
+
+        const headers = sentMessage.data.payload?.headers || [];
+
+        const getHeader = (name) =>
+            headers.find(
+                (header) =>
+                    header.name?.toLowerCase() === name.toLowerCase()
+            )?.value || "";
+
+        console.info("[RailSwap] Gmail sent-message metadata:", {
+            messageId,
+            to: maskEmail(getHeader("To")),
+            from: maskEmail(getHeader("From")),
+            subject: getHeader("Subject"),
+            labels: sentMessage.data.labelIds || [],
+        });
 
         return {
             provider: "gmail-api",
-            messageId: response.data.id,
+            messageId,
+            threadId: response.data.threadId,
         };
 
     } catch (error) {
-        console.error(
-            "[RailSwap] Gmail API delivery error:",
-            error.response?.data || error.message
-        );
+        console.error("[RailSwap] Gmail API delivery error:", {
+            recipient: maskEmail(email),
+            purpose,
+            status: error.response?.status,
+            details:
+                error.response?.data?.error?.message ||
+                error.response?.data ||
+                error.message,
+        });
 
         throw new Error(
-            `Gmail API email delivery failed: ${error.response?.data?.error?.message || error.message
+            `Gmail API email delivery failed: ${error.response?.data?.error?.message ||
+            error.message
             }`
         );
     }
@@ -173,7 +262,8 @@ const sendSms = async (recipient, otp, purpose) => {
         mobile = `91${mobile}`;
     }
 
-    const variable = process.env.MSG91_OTP_VARIABLE || "VAR1";
+    const variable =
+        process.env.MSG91_OTP_VARIABLE || "VAR1";
 
     const payload = {
         template_id: templateId,
@@ -209,7 +299,9 @@ const sendSms = async (recipient, otp, purpose) => {
     const result = await response.json();
 
     if (result.type === "error") {
-        throw new Error(result.message || "SMS provider error.");
+        throw new Error(
+            result.message || "SMS provider error."
+        );
     }
 
     return result;
@@ -226,7 +318,9 @@ export const deliverOtp = async ({
     purpose,
 }) => {
     if (!recipient || !otp) {
-        throw new Error("OTP recipient and code are required.");
+        throw new Error(
+            "OTP recipient and code are required."
+        );
     }
 
     if (channel === "email") {
