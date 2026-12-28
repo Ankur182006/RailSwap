@@ -579,8 +579,8 @@ export default function AddJourney() {
                     <p>
                       {form.seatPreference === "ANY"
                         ? (classInfo[form.seatClass].kind === "chair"
-                          ? "Window seats are suggested as a starting preference."
-                          : "Lower berths are suggested as a starting preference.")
+                            ? "Window seats are suggested as a starting preference."
+                            : "Lower berths are suggested as a starting preference.")
                         : `${form.seatPreference.replaceAll("_", " ")} preference selected.`}
                     </p>
                   </div>

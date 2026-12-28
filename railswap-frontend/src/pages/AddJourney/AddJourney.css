@@ -899,123 +899,123 @@
 
 /* Smart seat recommendation UI */
 .aj-map-seat.recommended:not(.selected) {
-    border: 2px solid #16a36a;
-    box-shadow: 0 0 0 2px rgba(22, 163, 106, .10);
-    position: relative;
+  border: 2px solid #16a36a;
+  box-shadow: 0 0 0 2px rgba(22, 163, 106, .10);
+  position: relative;
 }
 
 .aj-map-seat.recommended:not(.selected)::after {
-    content: "★";
-    position: absolute;
-    top: 3px;
-    right: 5px;
-    color: #128253;
-    font-size: 10px;
-    line-height: 1;
+  content: "★";
+  position: absolute;
+  top: 3px;
+  right: 5px;
+  color: #128253;
+  font-size: 10px;
+  line-height: 1;
 }
 
 .aj-map-seat.recommended.selected {
-    outline: 2px solid #16a36a;
-    outline-offset: 2px;
+  outline: 2px solid #16a36a;
+  outline-offset: 2px;
 }
 
 .aj-recommendation-panel {
-    margin: 18px auto 0;
-    padding: 15px;
-    border: 1px solid #cfe9dc;
-    border-radius: 12px;
-    background: #f3fbf6;
+  margin: 18px auto 0;
+  padding: 15px;
+  border: 1px solid #cfe9dc;
+  border-radius: 12px;
+  background: #f3fbf6;
 }
 
 .aj-recommendation-heading {
-    display: flex;
-    align-items: flex-start;
-    justify-content: space-between;
-    gap: 12px;
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
 }
 
 .aj-recommendation-heading strong {
-    color: #155b3d;
-    font-size: 13px;
-    font-weight: 800;
+  color: #155b3d;
+  font-size: 13px;
+  font-weight: 800;
 }
 
 .aj-recommendation-heading p {
-    margin: 4px 0 0;
-    color: #5c7668;
-    font-size: 11px;
-    line-height: 1.45;
+  margin: 4px 0 0;
+  color: #5c7668;
+  font-size: 11px;
+  line-height: 1.45;
 }
 
 .aj-recommendation-tag {
-    flex: 0 0 auto;
-    padding: 5px 8px;
-    border-radius: 20px;
-    color: #13734b;
-    background: #dff5e8;
-    font-size: 9px;
-    font-weight: 900;
-    letter-spacing: .5px;
+  flex: 0 0 auto;
+  padding: 5px 8px;
+  border-radius: 20px;
+  color: #13734b;
+  background: #dff5e8;
+  font-size: 9px;
+  font-weight: 900;
+  letter-spacing: .5px;
 }
 
 .aj-recommendation-seats {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 8px;
-    margin-top: 12px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 12px;
 }
 
 .aj-recommendation-seat {
-    display: flex;
-    min-width: 68px;
-    flex-direction: column;
-    align-items: center;
-    gap: 3px;
-    padding: 8px 10px;
-    border: 1px solid #b9dfca;
-    border-radius: 9px;
-    color: #155b3d;
-    background: #fff;
-    cursor: pointer;
-    transition: .15s ease;
+  display: flex;
+  min-width: 68px;
+  flex-direction: column;
+  align-items: center;
+  gap: 3px;
+  padding: 8px 10px;
+  border: 1px solid #b9dfca;
+  border-radius: 9px;
+  color: #155b3d;
+  background: #fff;
+  cursor: pointer;
+  transition: .15s ease;
 }
 
 .aj-recommendation-seat:hover,
 .aj-recommendation-seat.active {
-    border-color: #15945e;
-    color: #fff;
-    background: #168653;
+  border-color: #15945e;
+  color: #fff;
+  background: #168653;
 }
 
 .aj-recommendation-seat strong {
-    font-size: 14px;
+  font-size: 14px;
 }
 
 .aj-recommendation-seat span {
-    font-size: 9px;
-    font-weight: 700;
-    text-transform: capitalize;
+  font-size: 9px;
+  font-weight: 700;
+  text-transform: capitalize;
 }
 
 .aj-recommendation-note {
-    display: block;
-    margin-top: 10px;
-    color: #6b7e73;
-    font-size: 10px;
-    line-height: 1.45;
+  display: block;
+  margin-top: 10px;
+  color: #6b7e73;
+  font-size: 10px;
+  line-height: 1.45;
 }
 
 @media (max-width: 520px) {
-    .aj-recommendation-heading {
-        flex-direction: column;
-    }
+  .aj-recommendation-heading {
+    flex-direction: column;
+  }
 
-    .aj-recommendation-tag {
-        align-self: flex-start;
-    }
+  .aj-recommendation-tag {
+    align-self: flex-start;
+  }
 
-    .aj-recommendation-seat {
-        min-width: 62px;
-        padding: 7px 8px;
-    }
+  .aj-recommendation-seat {
+    min-width: 62px;
+    padding: 7px 8px;
+  }
 }
