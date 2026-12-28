@@ -52,6 +52,7 @@ export default function MySwaps() {
     const [error, setError] = useState("");
     const [loading, setLoading] = useState(true);
     const [activeTab, setActiveTab] = useState("all");
+    const [savingProposalId, setSavingProposalId] = useState("");
 
     useEffect(() => {
         let live = true;
@@ -74,11 +75,44 @@ export default function MySwaps() {
         };
 
         loadSwaps();
+        const refresh = () => {
+            if (document.visibilityState === "visible") loadSwaps();
+        };
+        window.addEventListener("focus", refresh);
+        document.addEventListener("visibilitychange", refresh);
+        const timer = window.setInterval(() => {
+            if (document.visibilityState === "visible") loadSwaps();
+        }, 15000);
 
         return () => {
             live = false;
+            window.removeEventListener("focus", refresh);
+            document.removeEventListener("visibilitychange", refresh);
+            window.clearInterval(timer);
         };
     }, []);
+
+    const handleProposalResponse = async (proposalId, action) => {
+        if (!proposalId || savingProposalId) return;
+        const confirmed = window.confirm(
+            action === "accept"
+                ? "Accept this seat-swap proposal? Other pending proposals for this request will be closed."
+                : "Reject this seat-swap proposal?"
+        );
+        if (!confirmed) return;
+
+        try {
+            setSavingProposalId(proposalId);
+            setError("");
+            await api.respondToSwapProposal(proposalId, action);
+            const refreshed = await api.getSeatSwapDashboard();
+            setData(refreshed);
+        } catch (err) {
+            setError(err?.message || `Unable to ${action} proposal.`);
+        } finally {
+            setSavingProposalId("");
+        }
+    };
 
     const { requests, received, sent, completed } = getRequests(data);
 
@@ -285,12 +319,32 @@ export default function MySwaps() {
                                                     )}
 
                                                     {item.type === "proposal" && item.direction === "Received" && (
-                                                        <Link
-                                                            className="swap-record-link"
-                                                            to="/seat-swap"
-                                                        >
-                                                            Review proposal →
-                                                        </Link>
+                                                        <div className="swap-record-actions">
+                                                            {getStatus(item.status) === "pending" ? (
+                                                                <>
+                                                                    <button
+                                                                        type="button"
+                                                                        className="swap-record-action accept"
+                                                                        disabled={savingProposalId === item._id}
+                                                                        onClick={() => handleProposalResponse(item._id, "accept")}
+                                                                    >
+                                                                        {savingProposalId === item._id ? "Please wait…" : "Accept proposal"}
+                                                                    </button>
+                                                                    <button
+                                                                        type="button"
+                                                                        className="swap-record-action reject"
+                                                                        disabled={savingProposalId === item._id}
+                                                                        onClick={() => handleProposalResponse(item._id, "reject")}
+                                                                    >
+                                                                        Reject
+                                                                    </button>
+                                                                </>
+                                                            ) : (
+                                                                <Link className="swap-record-link" to="/seat-swap">
+                                                                    View proposal →
+                                                                </Link>
+                                                            )}
+                                                        </div>
                                                     )}
                                                 </div>
                                             </article>

@@ -761,7 +761,19 @@
         width: 100%;
     }
 }
+
 /* Request lifecycle states */
-.ss-draft { background: #eef2ff; color: #3949ab; }
-.ss-cancelled { background: #fff0f0; color: #b42318; }
-.ss-expired { background: #f1f5f9; color: #64748b; }
+.ss-draft {
+    background: #eef2ff;
+    color: #3949ab;
+}
+
+.ss-cancelled {
+    background: #fff0f0;
+    color: #b42318;
+}
+
+.ss-expired {
+    background: #f1f5f9;
+    color: #64748b;
+}

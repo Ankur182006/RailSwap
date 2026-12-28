@@ -44,7 +44,22 @@ export default function SeatSwap() {
     } catch (e) { setError(e.message || "SeatSwap data load nahi ho paya."); }
     finally { setLoading(false); }
   };
-  useEffect(() => { void Promise.resolve().then(load); }, []);
+  useEffect(() => {
+    void load();
+    const refresh = () => {
+      if (document.visibilityState === "visible") void load();
+    };
+    window.addEventListener("focus", refresh);
+    document.addEventListener("visibilitychange", refresh);
+    const timer = window.setInterval(() => {
+      if (document.visibilityState === "visible") void load();
+    }, 15000);
+    return () => {
+      window.removeEventListener("focus", refresh);
+      document.removeEventListener("visibilitychange", refresh);
+      window.clearInterval(timer);
+    };
+  }, []);
 
   const runSearch = async (e) => {
     e?.preventDefault();

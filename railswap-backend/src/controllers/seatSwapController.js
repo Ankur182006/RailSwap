@@ -124,10 +124,33 @@ export const searchSeatSwapRequests = async (req, res) => {
 
 export const getMySeatSwapData = async (req, res) => {
   try {
-    const [requests, received, sent] = await Promise.all([
-      SeatSwapRequest.find({ owner: req.user._id }).populate("owner", "name").sort({ createdAt: -1 }).lean(),
-      SwapProposal.find({ requestOwner: req.user._id }).populate("request", "requestCode trainNumber trainName seatClass journeyDate boardingStation destinationStation coachNumber seatNumber berthType preferredBerthType status").populate("requester", "name").populate("proposerJourney", "trainNumber trainName journeyDate fromStation toStation coach seatNumber berthType seatClass").sort({ createdAt: -1 }).lean(),
-      SwapProposal.find({ requester: req.user._id }).populate("request", "requestCode trainNumber trainName seatClass journeyDate boardingStation destinationStation coachNumber seatNumber berthType preferredBerthType status").populate("requestOwner", "name").populate("proposerJourney", "trainNumber trainName journeyDate fromStation toStation coach seatNumber berthType seatClass").sort({ createdAt: -1 }).lean()
+    const requests = await SeatSwapRequest.find({ owner: req.user._id })
+      .populate("owner", "name")
+      .sort({ createdAt: -1 })
+      .lean();
+
+    // Match received proposals by both the denormalized requestOwner field and
+    // the owner's actual request IDs. The second condition also handles older
+    // proposal records created before requestOwner was consistently populated.
+    const ownRequestIds = requests.map((request) => request._id);
+    const [received, sent] = await Promise.all([
+      SwapProposal.find({
+        $or: [
+          { requestOwner: req.user._id },
+          ...(ownRequestIds.length ? [{ request: { $in: ownRequestIds } }] : [])
+        ]
+      })
+        .populate("request", "requestCode trainNumber trainName seatClass journeyDate boardingStation destinationStation coachNumber seatNumber berthType preferredBerthType status")
+        .populate("requester", "name")
+        .populate("proposerJourney", "trainNumber trainName journeyDate fromStation toStation coach seatNumber berthType seatClass")
+        .sort({ createdAt: -1 })
+        .lean(),
+      SwapProposal.find({ requester: req.user._id })
+        .populate("request", "requestCode trainNumber trainName seatClass journeyDate boardingStation destinationStation coachNumber seatNumber berthType preferredBerthType status")
+        .populate("requestOwner", "name")
+        .populate("proposerJourney", "trainNumber trainName journeyDate fromStation toStation coach seatNumber berthType seatClass")
+        .sort({ createdAt: -1 })
+        .lean()
     ]);
     const completed = [...received, ...sent].filter(p => ["accepted", "completed"].includes(p.status));
     return res.json({ success: true, requests, receivedProposals: received, sentProposals: sent, completedSwaps: completed });
@@ -154,8 +177,9 @@ export const createSwapProposal = async (req, res) => {
     }
     const legacyPending = await ExchangeRequest.exists({ status: "pending", $or: [{ requesterJourney: journey._id }, { receiverJourney: journey._id }] });
     if (legacyPending) return res.status(409).json({ success: false, message: "Your journey already has a pending proposal in the existing RailSwap workflow." });
-    const ownActiveRequest = await SeatSwapRequest.exists({ owner: req.user._id, journey: journey._id, status: "active" });
-    if (ownActiveRequest) return res.status(409).json({ success: false, message: "Cancel your own active SeatSwap request before proposing on another request with this journey." });
+    // A passenger may have published their own request before finding a better
+    // matching request. Their own listing is withdrawn after this proposal is
+    // successfully created, so the same journey is not advertised twice.
     if (journey.seatLockedUntil && journey.seatLockedUntil > new Date()) return res.status(409).json({ success: false, message: "Your journey is temporarily locked by another exchange request." });
     const ownerJourney = await Journey.findById(request.journey);
     if (!ownerJourney || ownerJourney.seatSwapMatched === true || ownerJourney.status !== "active") {
@@ -175,6 +199,26 @@ export const createSwapProposal = async (req, res) => {
       boardingStation: journey.fromStation, destinationStation: journey.toStation, coachNumber: journey.coach,
       seatNumber: journey.seatNumber, berthType: journey.berthType || "UNKNOWN", message: message.trim()
     });
+
+    // Withdraw the proposer's own listing for this same journey to prevent
+    // two public requests from representing one seat after they make a proposal.
+    const ownListings = await SeatSwapRequest.find({
+      owner: req.user._id,
+      journey: journey._id,
+      status: { $in: ["draft", "active"] }
+    }).select("_id");
+    if (ownListings.length) {
+      const ownListingIds = ownListings.map((item) => item._id);
+      await SeatSwapRequest.updateMany(
+        { _id: { $in: ownListingIds }, owner: req.user._id, status: { $in: ["draft", "active"] } },
+        { $set: { status: "cancelled" } }
+      );
+      await SwapProposal.updateMany(
+        { request: { $in: ownListingIds }, status: "pending" },
+        { $set: { status: "closed", respondedAt: new Date() } }
+      );
+    }
+
     try {
       await createNotification(req.app.get("io"), { userId: request.owner, title: "New SeatSwap proposal", message: `${req.user.name || "A passenger"} sent you a proposal for ${request.trainNumber}.`, type: "swap_request", requestId: proposal._id, actionUrl: "/seat-swap" });
       req.app.get("io")?.to(`user:${request.owner}`).emit("seatswap:proposal", { requestId: request._id, proposalId: proposal._id });
