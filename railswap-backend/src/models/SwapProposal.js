@@ -14,7 +14,10 @@ const swapProposalSchema = new mongoose.Schema({
   seatNumber: { type: String, required: true, trim: true },
   berthType: { type: String, required: true },
   message: { type: String, trim: true, maxlength: 500, default: "" },
-  status: { type: String, enum: ["pending","accepted","rejected","cancelled","closed","completed"], default: "pending", index: true },
+  swapCode: { type: String, unique: true, sparse: true, index: true },
+  requesterCompletedAt: { type: Date, default: null },
+  requestOwnerCompletedAt: { type: Date, default: null },
+  status: { type: String, enum: ["pending", "accepted", "rejected", "cancelled", "closed", "completed"], default: "pending", index: true },
   respondedAt: { type: Date, default: null }
 }, { timestamps: true });
 
