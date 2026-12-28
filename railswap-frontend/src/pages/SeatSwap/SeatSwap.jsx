@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
+import { useSearchParams } from "react-router-dom";
 import api from "../../services/api";
 import "./SeatSwap.css";
 
@@ -8,9 +9,10 @@ const journeyLabel = (j) => `${j.trainNumber} · ${j.trainName} — ${dateValue(
 const getId = (v) => String(v?._id || v || "");
 
 export default function SeatSwap() {
+  const [searchParams, setSearchParams] = useSearchParams();
   const [journeys, setJourneys] = useState([]);
   const [dashboard, setDashboard] = useState({ requests: [], receivedProposals: [], sentProposals: [], completedSwaps: [] });
-  const [activeTab, setActiveTab] = useState("search");
+  const [activeTab, setActiveTab] = useState(() => ["search", "post", "mine"].includes(searchParams.get("tab")) ? searchParams.get("tab") : "search");
   const [loading, setLoading] = useState(true);
   const [searching, setSearching] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -24,6 +26,11 @@ export default function SeatSwap() {
   const [reportTarget, setReportTarget] = useState(null);
   const [report, setReport] = useState({ reason: "fake_request", details: "" });
   const [confirmTarget, setConfirmTarget] = useState(null);
+
+  useEffect(() => {
+    const requestedTab = searchParams.get("tab");
+    if (["search", "post", "mine"].includes(requestedTab)) setActiveTab(requestedTab);
+  }, [searchParams]);
 
   const eligibleJourneys = useMemo(() => journeys.filter(j =>
     j.status === "active" &&
@@ -79,7 +86,7 @@ export default function SeatSwap() {
     setSaving(true); setError(""); setNotice("");
     try {
       const data = await api.createSeatSwapRequest(post);
-      setNotice(`${data.request?.requestCode || "SeatSwap request"} created as draft. Push it from My Swaps when ready.`);
+      setNotice(`${data.request?.requestCode || "SeatSwap request"} published. Other passengers can now find it.`);
       setPost({ journeyId: "", preferredBerthType: "ANY" });
       await load(); setActiveTab("mine");
     } catch (e) { setError(e.message || "Request publish nahi hui."); }
@@ -124,17 +131,6 @@ export default function SeatSwap() {
     finally { setSaving(false); }
   };
 
-  const pushRequest = async (requestId) => {
-    setSaving(true); setError(""); setNotice("");
-    try {
-      const result = await api.pushSeatSwapRequest(requestId);
-      setNotice(result.message || "Request pushed and published.");
-      setConfirmTarget(null);
-      await load();
-    } catch (e) { setError(e.message || "Request publish nahi hui."); }
-    finally { setSaving(false); }
-  };
-
   const cancelRequest = async (requestId) => {
     setSaving(true); setError("");
     try { await api.cancelSeatSwapRequest(requestId); setNotice("SeatSwap request cancelled."); setConfirmTarget(null); await load(); }
@@ -163,7 +159,7 @@ export default function SeatSwap() {
       <div className="ss-card-actions">
         {showOwner && <button className="ss-btn ss-btn-primary" onClick={() => { setProposalTarget(r); setProposal({ journeyId: "", message: "" }); setError(""); }}>Send swap proposal</button>}
         {showOwner && <button className="ss-btn ss-btn-quiet" onClick={() => { setReportTarget(r); setError(""); }}>Report user</button>}
-        {!showOwner && r.status === "draft" && <><button className="ss-btn ss-btn-primary" disabled={saving} onClick={() => setConfirmTarget({ type: "push", request: r })}>Push Request</button><button className="ss-btn ss-btn-danger" disabled={saving} onClick={() => setConfirmTarget({ type: "cancel", request: r })}>Cancel Request</button></>}
+        
         {!showOwner && r.status === "active" && <button className="ss-btn ss-btn-danger" disabled={saving} onClick={() => setConfirmTarget({ type: "cancel", request: r })}>Cancel Request</button>}
       </div>
     </article>
@@ -188,7 +184,7 @@ export default function SeatSwap() {
     {error && <div className="ss-alert ss-alert-error" role="alert">{error}<button onClick={() => setError("")}>×</button></div>}
     {notice && <div className="ss-alert ss-alert-success" role="status">{notice}<button onClick={() => setNotice("")}>×</button></div>}
     <div className="ss-stats"><div><small>Active requests</small><strong>{dashboard.requests.filter(r => r.status === "active").length}</strong></div><div><small>Pending proposals</small><strong>{dashboard.receivedProposals.filter(p => p.status === "pending").length}</strong></div><div><small>Completed swaps</small><strong>{dashboard.completedSwaps.length}</strong></div></div>
-    <nav className="ss-tabs" aria-label="SeatSwap sections">{tabs.map(([id, label]) => <button key={id} className={activeTab === id ? "active" : ""} onClick={() => { setActiveTab(id); setError(""); }}>{label}{id === "mine" && dashboard.receivedProposals.filter(p => p.status === "pending").length > 0 && <b>{dashboard.receivedProposals.filter(p => p.status === "pending").length}</b>}</button>)}</nav>
+    <nav className="ss-tabs" aria-label="SeatSwap sections">{tabs.map(([id, label]) => <button key={id} className={activeTab === id ? "active" : ""} onClick={() => { setActiveTab(id); setSearchParams(id === "search" ? {} : { tab: id }); setError(""); }}>{label}{id === "mine" && dashboard.receivedProposals.filter(p => p.status === "pending").length > 0 && <b>{dashboard.receivedProposals.filter(p => p.status === "pending").length}</b>}</button>)}</nav>
     {loading ? <div className="ss-loading"><span className="ss-spinner"></span>Loading SeatSwap data…</div> : <>
       {activeTab === "search" && <section className="ss-panel"><div className="ss-heading"><div><span className="ss-eyebrow">DISCOVER</span><h2>Find passengers to swap with</h2><p>Enter your train and journey date to see matching swap requests.</p></div></div>
         <form className="ss-search-form" onSubmit={runSearch}>
@@ -199,17 +195,17 @@ export default function SeatSwap() {
         <div className="ss-results-heading"><h3>Search results</h3><span>{results.length} request{results.length === 1 ? "" : "s"}</span></div>
         {searching ? <div className="ss-loading"><span className="ss-spinner"></span>Searching requests…</div> : results.length ? <div className="ss-card-grid">{results.map(r => requestCard(r, true))}</div> : <div className="ss-empty"><strong>No matching requests yet</strong><p>Enter a train and journey date, then search. Matching active requests will appear here.</p></div>}
       </section>}
-      {activeTab === "post" && <section className="ss-panel ss-form-panel"><div className="ss-heading"><div><span className="ss-eyebrow">PUBLISH</span><h2>Offer your seat</h2><p>Select a saved journey to make your seat available for a swap. Manual journeys are marked unverified.</p></div></div>
+      {activeTab === "post" && <section className="ss-panel ss-form-panel"><div className="ss-heading"><div><span className="ss-eyebrow">PUBLISH</span><h2>Offer your seat</h2><p>Select your PNR-approved journey. Your seat request will publish immediately.</p></div></div>
         <form className="ss-post-form" onSubmit={publish}>
           <label className="ss-wide">Your journey<select required value={post.journeyId} onChange={e => setPost({ ...post, journeyId: e.target.value })}><option value="">Select your journey</option>{eligibleJourneys.map(j => <option key={j._id} value={j._id}>{journeyLabel(j)}</option>)}</select></label>
           {post.journeyId && (() => { const j = eligibleJourneys.find(x => x._id === post.journeyId); return j ? <div className="ss-journey-preview ss-wide"><strong>{j.trainName} ({j.trainNumber})</strong><span>{j.fromStation} → {j.toStation} · {dateValue(j.journeyDate)}</span><span>{j.coach}/{j.seatNumber} · {berthLabel(j.berthType)} · Class {j.seatClass}</span></div> : null; })()}
-          <button className="ss-btn ss-btn-primary" disabled={saving || !eligibleJourneys.length}>{saving ? "Creating…" : "Create Request"}</button>
+          <button className="ss-btn ss-btn-primary" disabled={saving || !eligibleJourneys.length}>{saving ? "Publishing…" : "Publish My Seat"}</button>
           {!eligibleJourneys.length && <p className="ss-help ss-wide">No eligible journeys found. Add your journey details first.</p>}
         </form>
       </section>}
       {activeTab === "mine" && <section className="ss-panel">
         <div className="ss-heading"><div><span className="ss-eyebrow">YOUR ACTIVITY</span><h2>My Swaps</h2><p>All your requests and proposals in one place.</p></div></div>
-        <div className="ss-my-swaps-section"><h3>My requests</h3>{dashboard.requests.filter(r => ["draft", "active", "matched", "completed", "expired"].includes(r.status)).length ? <div className="ss-card-grid">{dashboard.requests.filter(r => ["draft", "active", "matched", "completed", "expired"].includes(r.status)).map(r => requestCard(r, false))}</div> : <div className="ss-empty"><strong>No requests yet</strong><p>Offer your seat to start a swap.</p><button className="ss-btn ss-btn-primary" onClick={() => setActiveTab("post")}>Offer My Seat</button></div>}</div>
+        <div className="ss-my-swaps-section"><h3>My requests</h3>{dashboard.requests.filter(r => ["active", "matched", "completed", "expired"].includes(r.status)).length ? <div className="ss-card-grid">{dashboard.requests.filter(r => ["active", "matched", "completed", "expired"].includes(r.status)).map(r => requestCard(r, false))}</div> : <div className="ss-empty"><strong>No requests yet</strong><p>Offer your seat to start a swap.</p><button className="ss-btn ss-btn-primary" onClick={() => setActiveTab("post")}>Offer My Seat</button></div>}</div>
         <div className="ss-my-swaps-section"><h3>Cancelled Requests</h3>{dashboard.requests.filter(r => r.status === "cancelled").length ? <div className="ss-card-grid">{dashboard.requests.filter(r => r.status === "cancelled").map(r => requestCard(r, false))}</div> : <div className="ss-empty"><strong>No cancelled requests</strong><p>Requests you cancel will be listed here for your reference.</p></div>}</div>
         <div className="ss-my-swaps-section"><h3>Received proposals</h3>{dashboard.receivedProposals.length ? <div className="ss-card-grid">{dashboard.receivedProposals.map(p => proposalCard(p, true))}</div> : <div className="ss-empty"><strong>No proposals received</strong></div>}</div>
         <div className="ss-my-swaps-section"><h3>Sent proposals</h3>{dashboard.sentProposals.length ? <div className="ss-card-grid">{dashboard.sentProposals.map(p => proposalCard(p, false))}</div> : <div className="ss-empty"><strong>No proposals sent</strong></div>}</div>
@@ -218,7 +214,7 @@ export default function SeatSwap() {
     </>}
     {proposalTarget && <div className="ss-modal-backdrop" role="presentation" onMouseDown={e => { if (e.target === e.currentTarget) setProposalTarget(null); }}><section className="ss-modal" role="dialog" aria-modal="true" aria-labelledby="ss-proposal-title"><button className="ss-modal-close" onClick={() => setProposalTarget(null)} aria-label="Close">×</button><span className="ss-eyebrow">NEW PROPOSAL</span><h2 id="ss-proposal-title">Send swap proposal</h2><p>Choose your journey for {proposalTarget.trainName} ({proposalTarget.trainNumber}) on {dateValue(proposalTarget.journeyDate)}.</p><form onSubmit={sendProposal} className="ss-modal-form"><label>Your matching journey<select required value={proposal.journeyId} onChange={e => setProposal({ ...proposal, journeyId: e.target.value })}><option value="">Select a journey</option>{matchingJourneys(proposalTarget).map(j => <option key={j._id} value={j._id}>{journeyLabel(j)} · {berthLabel(j.berthType)}</option>)}</select></label>{proposal.journeyId && (() => { const j = eligibleJourneys.find(x => x._id === proposal.journeyId); return j ? <div className="ss-journey-preview"><strong>{j.trainName} ({j.trainNumber})</strong><span>{dateValue(j.journeyDate)} · {j.fromStation} → {j.toStation}</span><span>{j.coach}/{j.seatNumber} · {berthLabel(j.berthType)} · Class {j.seatClass}</span></div> : null; })()}{!matchingJourneys(proposalTarget).length && <p className="ss-help">No saved journey matches this train and date.</p>} <button className="ss-btn ss-btn-primary" disabled={saving || !matchingJourneys(proposalTarget).length}>{saving ? "Sending…" : "Send proposal"}</button></form></section></div>}
     {reportTarget && <div className="ss-modal-backdrop"><section className="ss-modal" role="dialog" aria-modal="true" aria-labelledby="ss-report-title"><button className="ss-modal-close" onClick={() => setReportTarget(null)}>×</button><span className="ss-eyebrow">PASSENGER SAFETY</span><h2 id="ss-report-title">Report this request</h2><form className="ss-modal-form" onSubmit={submitReport}><label>Reason<select value={report.reason} onChange={e => setReport({ ...report, reason: e.target.value })}><option value="fake_request">Fake request</option><option value="suspicious_activity">Suspicious activity</option><option value="incorrect_details">Incorrect details</option><option value="harassment">Harassment</option><option value="other">Other</option></select></label> <button className="ss-btn ss-btn-primary" disabled={saving}>Submit report</button></form></section></div>}
-    {confirmTarget && <div className="ss-modal-backdrop"><section className="ss-modal ss-confirm" role="dialog" aria-modal="true"><span className="ss-eyebrow">CONFIRM ACTION</span><h2>{confirmTarget.type === "accept" ? "Accept this proposal?" : confirmTarget.type === "reject" ? "Reject this proposal?" : confirmTarget.type === "complete" ? "Mark swap completed?" : confirmTarget.type === "push" ? "Push this request live?" : "Cancel this request?"}</h2><p>{confirmTarget.type === "accept" ? "Accepting will mark this SeatSwap request as matched and close all other pending proposals. It does not change an official railway reservation." : confirmTarget.type === "reject" ? "The proposal will be declined and the proposer will be notified." : confirmTarget.type === "complete" ? "Your confirmation will be recorded. The swap becomes completed only after both passengers confirm. It does not update railway records." : confirmTarget.type === "push" ? "This request will become visible to other passengers in Find a Swap." : "This request will be removed from public search. It will remain visible under Cancelled Requests."}</p><div className="ss-modal-actions"><button className="ss-btn ss-btn-quiet" onClick={() => setConfirmTarget(null)} disabled={saving}>Go back</button><button className="ss-btn ss-btn-primary" disabled={saving} onClick={() => confirmTarget.type === "accept" || confirmTarget.type === "reject" ? respond(confirmTarget.proposal._id, confirmTarget.type) : confirmTarget.type === "complete" ? completeSwap(confirmTarget.proposal._id) : confirmTarget.type === "push" ? pushRequest(confirmTarget.request._id) : cancelRequest(confirmTarget.request?._id || confirmTarget._id)}>{saving ? "Please wait…" : "Confirm"}</button></div></section></div>}
+    {confirmTarget && <div className="ss-modal-backdrop"><section className="ss-modal ss-confirm" role="dialog" aria-modal="true"><span className="ss-eyebrow">CONFIRM ACTION</span><h2>{confirmTarget.type === "accept" ? "Accept this proposal?" : confirmTarget.type === "reject" ? "Reject this proposal?" : confirmTarget.type === "complete" ? "Confirm coordination completed?" : "Cancel this request?"}</h2><p>{confirmTarget.type === "accept" ? "Accepting will mark this SeatSwap request as matched and close all other pending proposals. It does not change an official railway reservation." : confirmTarget.type === "reject" ? "The proposal will be declined and the proposer will be notified." : confirmTarget.type === "complete" ? "Your confirmation will be recorded. The swap becomes completed only after both passengers confirm. It does not update railway records." : "This request will be removed from public search. It will remain visible under Cancelled Requests."}</p><div className="ss-modal-actions"><button className="ss-btn ss-btn-quiet" onClick={() => setConfirmTarget(null)} disabled={saving}>Go back</button><button className="ss-btn ss-btn-primary" disabled={saving} onClick={() => confirmTarget.type === "accept" || confirmTarget.type === "reject" ? respond(confirmTarget.proposal._id, confirmTarget.type) : confirmTarget.type === "complete" ? completeSwap(confirmTarget.proposal._id) : cancelRequest(confirmTarget.request?._id || confirmTarget._id)}>{saving ? "Please wait…" : "Confirm"}</button></div></section></div>}
     <p className="ss-legal-note"><strong>Important:</strong> RailSwap records and coordinates passenger interest only. Accepting a proposal does not amend an official Indian Railways reservation or guarantee a berth transfer. Follow current railway rules and obtain any required authorization from railway staff. PNRs, phone numbers and private passenger details are never shown in public search results.</p>
   </main>;
 }

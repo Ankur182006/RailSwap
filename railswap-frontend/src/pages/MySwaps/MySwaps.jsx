@@ -1,6 +1,6 @@
 
 import { useEffect, useMemo, useState } from "react";
-import { Link } from "react-router-dom";
+import { Link, useSearchParams } from "react-router-dom";
 import { api } from "../../services/api";
 import "./MySwaps.css";
 
@@ -48,12 +48,20 @@ const getRequests = (data) => ({
 });
 
 export default function MySwaps() {
+    const [searchParams, setSearchParams] = useSearchParams();
     const [data, setData] = useState(null);
     const [error, setError] = useState("");
     const [loading, setLoading] = useState(true);
-    const [activeTab, setActiveTab] = useState("all");
+    const [activeTab, setActiveTab] = useState(() => ["all", "requests", "received", "sent", "completed"].includes(searchParams.get("tab")) ? searchParams.get("tab") : "all");
     const [savingProposalId, setSavingProposalId] = useState("");
     const [savingCompletionId, setSavingCompletionId] = useState("");
+
+    useEffect(() => {
+        const requestedTab = searchParams.get("tab");
+        if (["all", "requests", "received", "sent", "completed"].includes(requestedTab)) {
+            setActiveTab(requestedTab);
+        }
+    }, [searchParams]);
 
     useEffect(() => {
         let live = true;
@@ -264,7 +272,7 @@ export default function MySwaps() {
                                         role="tab"
                                         aria-selected={activeTab === tab.id}
                                         className={activeTab === tab.id ? "active" : ""}
-                                        onClick={() => setActiveTab(tab.id)}
+                                        onClick={() => { setActiveTab(tab.id); setSearchParams(tab.id === "all" ? {} : { tab: tab.id }); }}
                                     >
                                         {tab.label}
                                         <span>{tab.count}</span>

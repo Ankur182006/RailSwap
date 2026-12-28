@@ -82,7 +82,10 @@ export default function Chat() {
         const token = localStorage.getItem("token");
 
         if (token) {
-            socket = io("/", {
+            const configuredApiUrl = import.meta.env.VITE_API_BASE_URL || "";
+            const socketUrl = import.meta.env.VITE_SOCKET_URL ||
+                (configuredApiUrl ? configuredApiUrl.replace(/\/api\/?$/, "") : window.location.origin);
+            socket = io(socketUrl, {
                 auth: { token },
                 transports: ["websocket", "polling"]
             });
@@ -202,14 +205,14 @@ export default function Chat() {
                 <header className="rs-chat-header">
 
                     <Link
-                        to="/exchange-requests"
+                        to={isSeatSwap ? "/my-swaps" : "/seat-swap"}
                         className="rs-chat-back"
                     >
                         <HugeiconsIcon
                             icon={ArrowLeft01Icon}
                             size={19}
                         />
-                        Requests
+                        {isSeatSwap ? "My Swaps" : "Requests"}
                     </Link>
 
                     <div className="rs-chat-title">
@@ -221,7 +224,7 @@ export default function Chat() {
                         </span>
 
                         <div>
-                            <h1>Exchange Chat</h1>
+                            <h1>{isSeatSwap ? "SeatSwap Chat" : "Exchange Chat"}</h1>
                             <p>
                                 Private conversation for this accepted swap
                             </p>

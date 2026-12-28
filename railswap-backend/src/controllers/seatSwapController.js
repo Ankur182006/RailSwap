@@ -1,6 +1,5 @@
 import mongoose from "mongoose";
 import Journey from "../models/Journey.js";
-import ExchangeRequest from "../models/ExchangeRequest.js";
 import User from "../models/User.js";
 import SeatSwapRequest from "../models/SeatSwapRequest.js";
 import SwapProposal from "../models/SwapProposal.js";
@@ -47,11 +46,9 @@ export const createSeatSwapRequest = async (req, res) => {
     if (journey.status !== "active" || journey.seatSwapMatched === true || (journey.seatLockedUntil && journey.seatLockedUntil > now) || journey.exchangeAllowed !== true) {
       return res.status(400).json({ success: false, message: "Only your active journey can be published." });
     }
-    const legacyPending = await ExchangeRequest.exists({ status: "pending", $or: [{ requesterJourney: journey._id }, { receiverJourney: journey._id }] });
-    if (legacyPending) return res.status(409).json({ success: false, message: "This journey already has a pending exchange proposal in the existing RailSwap workflow." });
     const start = dateStart(journey.journeyDate);
     if (!start || endOfDay(start) <= now) return res.status(400).json({ success: false, message: "Journey date must be today or in the future." });
-    const existing = await SeatSwapRequest.findOne({ owner: req.user._id, trainNumber: journey.trainNumber, journeyDate: start, status: { $in: ["draft", "active"] }, expiresAt: { $gt: now } });
+    const existing = await SeatSwapRequest.findOne({ owner: req.user._id, trainNumber: journey.trainNumber, journeyDate: start, status: "active", expiresAt: { $gt: now } });
     if (existing) return res.status(409).json({ success: false, message: "A SeatSwap request already exists for this journey. Check My Swaps.", request: existing });
     const request = await SeatSwapRequest.create({
       owner: req.user._id, journey: journey._id, trainNumber: journey.trainNumber, trainName: journey.trainName, seatClass: journey.seatClass,
@@ -59,9 +56,9 @@ export const createSeatSwapRequest = async (req, res) => {
       destinationStation: journey.toStation, destinationStationCode: journey.toStationCode || "",
       coachNumber: journey.coach, seatNumber: journey.seatNumber, berthType: journey.berthType || "UNKNOWN",
       preferredBerthType, preferredCoach: String(preferredCoach).trim().slice(0, 20), message: message.trim(),
-      expiresAt: endOfDay(start), status: "draft"
+      expiresAt: endOfDay(start), status: "active"
     });
-    return res.status(201).json({ success: true, message: "SeatSwap request created as draft. Push it when you are ready to publish.", request });
+    return res.status(201).json({ success: true, message: "Your seat is now visible in Find a Swap.", request });
   } catch (error) {
     console.error("Create SeatSwap request:", error);
     if (error?.code === 11000) return res.status(409).json({ success: false, message: "An active SeatSwap request already exists for this train and journey date." });
@@ -181,24 +178,17 @@ export const createSwapProposal = async (req, res) => {
     if (journey.status !== "active" || journey.seatSwapMatched === true || !journey.exchangeAllowed || !journeyDay || journeyDay.getTime() !== dateStart(request.journeyDate)?.getTime() || String(journey.trainNumber).trim().toLowerCase() !== request.trainNumber.trim().toLowerCase()) {
       return res.status(400).json({ success: false, message: "Your journey must be active and on the same train/date." });
     }
-    const legacyPending = await ExchangeRequest.exists({ status: "pending", $or: [{ requesterJourney: journey._id }, { receiverJourney: journey._id }] });
-    if (legacyPending) return res.status(409).json({ success: false, message: "Your journey already has a pending proposal in the existing RailSwap workflow." });
-    // A passenger may have published their own request before finding a better
-    // matching request. Their own listing is withdrawn after this proposal is
-    // successfully created, so the same journey is not advertised twice.
-    if (journey.seatLockedUntil && journey.seatLockedUntil > new Date()) return res.status(409).json({ success: false, message: "Your journey is temporarily locked by another exchange request." });
+    if (journey.seatLockedUntil && journey.seatLockedUntil > new Date()) return res.status(409).json({ success: false, message: "Your journey is already part of another active coordination." });
     const ownerJourney = await Journey.findById(request.journey);
-    if (!ownerJourney || ownerJourney.seatSwapMatched === true || ownerJourney.status !== "active") {
+    if (!ownerJourney || ownerJourney.seatSwapMatched === true || ownerJourney.status !== "active" || ownerJourney.pnrVerified !== true || ownerJourney.pnrReviewStatus !== "approved") {
       return res.status(409).json({ success: false, message: "The request owner's journey is no longer eligible." });
     }
-    const ownerLegacyPending = await ExchangeRequest.exists({ status: "pending", $or: [{ requesterJourney: ownerJourney._id }, { receiverJourney: ownerJourney._id }] });
-    if (ownerLegacyPending) return res.status(409).json({ success: false, message: "The request owner's journey already has a pending exchange proposal." });
     if (journey.seatClass !== ownerJourney.seatClass || journey.seatClass !== request.seatClass) return res.status(400).json({ success: false, message: "Both journeys must be in the same travel class." });
-    if (!routesOverlap(journey, ownerJourney)) return res.status(400).json({ success: false, message: "Your boarding and destination segment must overlap the request owner's journey." });
-    if (request.preferredBerthType !== "ANY" && journey.berthType !== request.preferredBerthType) return res.status(400).json({ success: false, message: "Your berth does not match the request owner's preferred berth." });
-    if (request.preferredCoach && String(journey.coach).toLowerCase() !== request.preferredCoach.toLowerCase()) return res.status(400).json({ success: false, message: "Your coach does not match the requested coach." });
+    if (!routesOverlap(journey, ownerJourney)) return res.status(400).json({ success: false, message: "Your journey route must overlap the request owner's route." });
+    if (request.preferredBerthType !== "ANY" && journey.berthType !== request.preferredBerthType) return res.status(400).json({ success: false, message: "This request is looking for a different berth type." });
+    if (request.preferredCoach && String(journey.coach).toLowerCase() !== request.preferredCoach.toLowerCase()) return res.status(400).json({ success: false, message: "This request is looking for a different coach." });
     const duplicate = await SwapProposal.findOne({ request: request._id, requester: req.user._id, status: "pending" });
-    if (duplicate) return res.status(409).json({ success: false, message: "You already have an active proposal for this request." });
+    if (duplicate) return res.status(409).json({ success: false, message: "You have already sent a proposal for this request." });
     const proposal = await SwapProposal.create({
       request: request._id, requester: req.user._id, requestOwner: request.owner, proposerJourney: journey._id,
       trainNumber: journey.trainNumber, trainName: journey.trainName, journeyDate: journeyDay,
@@ -206,27 +196,8 @@ export const createSwapProposal = async (req, res) => {
       seatNumber: journey.seatNumber, berthType: journey.berthType || "UNKNOWN", message: message.trim()
     });
 
-    // Withdraw the proposer's own listing for this same journey to prevent
-    // two public requests from representing one seat after they make a proposal.
-    const ownListings = await SeatSwapRequest.find({
-      owner: req.user._id,
-      journey: journey._id,
-      status: { $in: ["draft", "active"] }
-    }).select("_id");
-    if (ownListings.length) {
-      const ownListingIds = ownListings.map((item) => item._id);
-      await SeatSwapRequest.updateMany(
-        { _id: { $in: ownListingIds }, owner: req.user._id, status: { $in: ["draft", "active"] } },
-        { $set: { status: "cancelled" } }
-      );
-      await SwapProposal.updateMany(
-        { request: { $in: ownListingIds }, status: "pending" },
-        { $set: { status: "closed", respondedAt: new Date() } }
-      );
-    }
-
     try {
-      await createNotification(req.app.get("io"), { userId: request.owner, title: "New SeatSwap proposal", message: `${req.user.name || "A passenger"} sent you a proposal for ${request.trainNumber}.`, type: "swap_request", requestId: proposal._id, actionUrl: "/seat-swap" });
+      await createNotification(req.app.get("io"), { userId: request.owner, title: "New SeatSwap proposal", message: `${req.user.name || "A passenger"} sent you a proposal for ${request.trainNumber}.`, type: "swap_request", requestId: proposal._id, actionUrl: "/seat-swap?tab=mine" });
       req.app.get("io")?.to(`user:${request.owner}`).emit("seatswap:proposal", { requestId: request._id, proposalId: proposal._id });
     } catch (notificationError) { console.error("SeatSwap proposal notification failed:", notificationError.message); }
     return res.status(201).json({ success: true, message: "Swap proposal sent.", proposal });
@@ -257,8 +228,6 @@ export const respondToSwapProposal = async (req, res) => {
         const ownerJourney = await Journey.findById(request.journey).session(session);
         if (!journey || !ownerJourney || String(journey.user) !== String(proposal.requester) || String(ownerJourney.user) !== String(request.owner) || journey.status !== "active" || ownerJourney.status !== "active" || journey.exchangeAllowed !== true || ownerJourney.exchangeAllowed !== true || journey.seatSwapMatched === true || ownerJourney.seatSwapMatched === true || journey.pnrVerified !== true || journey.pnrReviewStatus !== "approved" || ownerJourney.pnrVerified !== true || ownerJourney.pnrReviewStatus !== "approved") throw Object.assign(new Error("One of the journeys is no longer eligible or its PNR approval is no longer valid."), { status: 409 });
         if (String(ownerJourney.trainNumber) !== String(request.trainNumber) || String(ownerJourney.coach) !== String(request.coachNumber) || String(ownerJourney.seatNumber) !== String(request.seatNumber)) throw Object.assign(new Error("The request owner's journey details changed. Cancel and repost the request."), { status: 409 });
-        const legacyPending = await ExchangeRequest.findOne({ status: "pending", $or: [{ requesterJourney: ownerJourney._id }, { receiverJourney: ownerJourney._id }, { requesterJourney: journey._id }, { receiverJourney: journey._id }] }).session(session);
-        if (legacyPending) throw Object.assign(new Error("A pending exchange proposal already uses one of these journeys."), { status: 409 });
         if ((journey.seatLockedUntil && journey.seatLockedUntil > new Date()) || (ownerJourney.seatLockedUntil && ownerJourney.seatLockedUntil > new Date())) throw Object.assign(new Error("One of these journeys is locked by another exchange proposal."), { status: 409 });
         if (String(journey.trainNumber).trim().toLowerCase() !== String(request.trainNumber).trim().toLowerCase() || dateStart(journey.journeyDate)?.getTime() !== dateStart(request.journeyDate)?.getTime() || String(journey.coach) !== String(proposal.coachNumber) || String(journey.seatNumber) !== String(proposal.seatNumber) || String(journey.seatClass) !== String(request.seatClass) || (request.preferredBerthType !== "ANY" && journey.berthType !== request.preferredBerthType) || (request.preferredCoach && String(journey.coach).toLowerCase() !== request.preferredCoach.toLowerCase()) || !routesOverlap(journey, ownerJourney)) throw Object.assign(new Error("The proposal journey details changed or no longer match the request."), { status: 409 });
         const locked = await SeatSwapRequest.findOneAndUpdate(
@@ -283,9 +252,26 @@ export const respondToSwapProposal = async (req, res) => {
         proposal.swapCode = `RS-${Date.now().toString(36).toUpperCase()}-${Math.random().toString(36).slice(2, 7).toUpperCase()}`;
         proposal.respondedAt = new Date();
         await proposal.save({ session });
-        const otherPending = await SwapProposal.find({ _id: { $ne: proposal._id }, request: request._id, status: "pending" }).select("requester").session(session);
+        // Remove both passengers' listings from public search after a match.
+        const relatedListings = await SeatSwapRequest.find({
+          journey: { $in: [ownerJourney._id, journey._id] },
+          status: "active"
+        }).select("_id").session(session);
+        const relatedListingIds = [...new Set([request._id.toString(), ...relatedListings.map(item => item._id.toString())])];
+        await SeatSwapRequest.updateMany(
+          { _id: { $in: relatedListingIds }, status: "active" },
+          { $set: { status: "matched", matchedProposal: proposal._id } },
+          { session }
+        );
+        const otherPending = await SwapProposal.find({
+          _id: { $ne: proposal._id }, request: { $in: relatedListingIds }, status: "pending"
+        }).select("requester").session(session);
         closedProposerIds = otherPending.map(item => item.requester);
-        await SwapProposal.updateMany({ _id: { $ne: proposal._id }, request: request._id, status: "pending" }, { $set: { status: "closed", respondedAt: new Date() } }, { session });
+        await SwapProposal.updateMany(
+          { _id: { $ne: proposal._id }, request: { $in: relatedListingIds }, status: "pending" },
+          { $set: { status: "closed", respondedAt: new Date() } },
+          { session }
+        );
         updatedProposal = proposal.toObject();
         requestOwnerId = request.owner;
         proposerId = proposal.requester;
@@ -302,15 +288,15 @@ export const respondToSwapProposal = async (req, res) => {
     if (action === "accept") {
       try {
         await Promise.all([
-          createNotification(io, { userId: requestOwnerId, title: "SeatSwap proposal accepted", message: "You accepted a proposal. The request is now matched.", type: "swap_accepted", requestId: updatedProposal._id, actionUrl: "/seat-swap" }),
-          createNotification(io, { userId: proposerId, title: "Your SeatSwap proposal was accepted", message: "The request owner accepted your proposal.", type: "swap_accepted", requestId: updatedProposal._id, actionUrl: "/seat-swap" }),
+          createNotification(io, { userId: requestOwnerId, title: "SeatSwap proposal accepted", message: "You accepted a proposal. The request is now matched.", type: "swap_accepted", requestId: updatedProposal._id, actionUrl: "/my-swaps?tab=all" }),
+          createNotification(io, { userId: proposerId, title: "Your SeatSwap proposal was accepted", message: "The request owner accepted your proposal.", type: "swap_accepted", requestId: updatedProposal._id, actionUrl: "/my-swaps?tab=all" }),
           ...closedProposerIds.map(userId => createNotification(io, { userId, title: "SeatSwap request matched", message: "The request owner accepted another passenger's proposal. This request is no longer available.", type: "swap_cancelled", requestId: updatedProposal._id, actionUrl: "/seat-swap" }))
         ]);
         io?.to(`user:${requestOwnerId}`).emit("seatswap:matched", { proposalId: updatedProposal._id });
         io?.to(`user:${proposerId}`).emit("seatswap:matched", { proposalId: updatedProposal._id });
       } catch (notificationError) { console.error("SeatSwap acceptance notification failed:", notificationError.message); }
     } else {
-      try { await createNotification(io, { userId: proposerId, title: "SeatSwap proposal declined", message: "The request owner declined your proposal.", type: "swap_rejected", requestId: updatedProposal._id, actionUrl: "/seat-swap" }); }
+      try { await createNotification(io, { userId: proposerId, title: "SeatSwap proposal declined", message: "The request owner declined your proposal.", type: "swap_rejected", requestId: updatedProposal._id, actionUrl: "/my-swaps?tab=sent" }); }
       catch (notificationError) { console.error("SeatSwap rejection notification failed:", notificationError.message); }
     }
     return res.json({ success: true, message: action === "accept" ? "Proposal accepted. The request is now matched." : "Proposal rejected.", proposal: updatedProposal });
@@ -362,17 +348,15 @@ export const completeSeatSwap = async (req, res) => {
       await proposal.save({ session });
 
       if (becameCompleted) {
-        const completedRequest = await SeatSwapRequest.updateOne(
-          { _id: proposal.request, status: "matched" },
+        const acceptedRequest = await SeatSwapRequest.findById(proposal.request).session(session);
+        if (!acceptedRequest) {
+          throw Object.assign(new Error("The matching SeatSwap request could not be found."), { status: 409 });
+        }
+        await SeatSwapRequest.updateMany(
+          { journey: { $in: [acceptedRequest.journey, proposal.proposerJourney] }, status: "matched" },
           { $set: { status: "completed" } },
           { session }
         );
-        if (completedRequest.modifiedCount !== 1) {
-          throw Object.assign(
-            new Error("The matching SeatSwap request is no longer in matched state."),
-            { status: 409 }
-          );
-        }
       }
 
       result = proposal.toObject();

@@ -33,33 +33,22 @@ const formatDate = (date) => {
 
 // Resolve the destination for a notification.
 const getNotificationUrl = (notification) => {
-    if (notification.actionUrl) {
-        return notification.actionUrl;
-    }
+    if (notification.actionUrl) return notification.actionUrl;
 
     const type = String(notification.type || "").toLowerCase();
+    const id = notification.relatedId || notification.requestId ||
+        notification.exchangeRequestId || notification.data?.requestId;
 
-    // Chat route expects the related exchange request ID.
     if (type.includes("message") || type.includes("chat")) {
-        const requestId =
-            notification.requestId ||
-            notification.exchangeRequestId ||
-            notification.relatedId ||
-            notification.data?.requestId ||
-            notification.data?.exchangeRequestId;
-
-        if (requestId) {
-            return `/chat/${requestId}`;
-        }
-
-        return "/messages";
+        if (notification.conversationType === "seatswap" && id) return `/chat/seatswap/${id}`;
+        return id ? `/chat/${id}` : "/messages";
     }
+    if (type.includes("proposal") || type === "swap_request") return "/seat-swap?tab=mine";
+    if (type.includes("accepted") || type.includes("completed")) return "/my-swaps?tab=all";
+    if (type.includes("rejected")) return "/my-swaps?tab=sent";
+    if (type.includes("cancel") || type.includes("expired")) return "/seat-swap?tab=mine";
 
-    if (type.includes("proposal") || type.includes("accepted")) {
-        return "/seat-swap";
-    }
-
-    return null;
+    return "/dashboard";
 };
 
 export default function Notifications() {

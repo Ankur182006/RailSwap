@@ -1,0 +1,27 @@
+RailSwap SeatSwap Fix Notes
+
+Changes included:
+1. Backend seatSwapController.js
+   - Received proposals are queried using both requestOwner and the current user's owned request IDs.
+   - A passenger who already published their own SeatSwap request can still propose on another passenger's request using that same journey.
+   - After the proposal is successfully created, the proposer's own active/draft listing for that journey is cancelled to avoid duplicate public listings.
+   - Pending proposals against that withdrawn listing are closed.
+
+2. Frontend SeatSwap.jsx
+   - SeatSwap dashboard refreshes when the browser tab regains focus and every 15 seconds while visible.
+   - This helps User A receive a proposal created from User B's separate browser session without manually logging out/in.
+
+3. Frontend MySwaps.jsx / MySwaps.css
+   - Received pending proposals now show Accept proposal and Reject buttons directly.
+   - Buttons call the existing respondToSwapProposal API and refresh the dashboard after success.
+   - My Swaps also refreshes on focus and every 15 seconds while visible.
+
+Deployment:
+- Deploy/restart the BACKEND and deploy the FRONTEND. Both are required.
+- The ZIP intentionally excludes .env files, .git history, node_modules and build output. Keep your existing environment variables and configure them separately.
+- After deployment, log in as User A and User B in separate browsers. User B should Find a Swap, select User A's active request, choose their matching approved journey, and Send Proposal. User A's Received Proposals should refresh automatically; Accept/Reject will appear for a pending proposal.
+
+Validation:
+- Backend controller passed `node --check`.
+- ZIP integrity checked.
+- Live MongoDB / deployed API end-to-end testing was not possible from this workspace. Test with your configured database after deploying.
