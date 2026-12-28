@@ -133,13 +133,49 @@ function buildFirstAC() {
   });
 }
 
-function Seat({ seat, selected, onClick, chair = false }) {
+
+// Build a flat seat list from the selected class layout.
+// This is an illustrative class layout; actual rake/coach numbering can vary.
+function getSeatInventory(seatClass) {
+  const config = classInfo[seatClass];
+
+  if (config.kind === "three-tier" || config.kind === "two-tier") {
+    return buildBerthRows(seatClass).flatMap(row => [...row.main, row.side]);
+  }
+
+  if (config.kind === "first-ac") {
+    return buildFirstAC().flatMap(cabin => cabin.seats);
+  }
+
+  return buildChairRows(seatClass).flatMap(row => [...row.left, ...row.right]);
+}
+
+function getRecommendedSeats(seatClass, preference) {
+  const inventory = getSeatInventory(seatClass);
+  const kind = classInfo[seatClass].kind;
+
+  // A useful default: window for chair cars, lower berth for sleeper/AC berths.
+  const target = preference === "ANY"
+    ? (kind === "chair" ? "WINDOW" : "LOWER")
+    : preference;
+
+  const matches = inventory.filter(seat => seat.type === target);
+  const fallback = inventory.filter(seat =>
+    kind === "chair"
+      ? seat.type === "WINDOW" || seat.type === "AISLE"
+      : seat.type === "LOWER" || seat.type === "SIDE_LOWER"
+  );
+
+  return (matches.length ? matches : fallback).slice(0, 6);
+}
+
+function Seat({ seat, selected, recommended = false, onClick, chair = false }) {
   return (
     <button
       type="button"
       title={`Seat ${seat.number} - ${seat.type.replaceAll("_", " ")}`}
       aria-pressed={selected}
-      className={`aj-map-seat ${chair ? "chair-seat" : ""} ${berthColors[seat.type] || ""} ${chair ? `position-${seat.type.toLowerCase()}` : ""} ${selected ? "selected" : ""}`}
+      className={`aj-map-seat ${chair ? "chair-seat" : ""} ${berthColors[seat.type] || ""} ${chair ? `position-${seat.type.toLowerCase()}` : ""} ${recommended ? "recommended" : ""} ${selected ? "selected" : ""}`}
       onClick={() => onClick(seat)}
     >
       {chair && <span className="aj-chair-symbol">{seat.type === "WINDOW" ? "W" : seat.type === "AISLE" ? "A" : "M"}</span>}
@@ -149,7 +185,7 @@ function Seat({ seat, selected, onClick, chair = false }) {
   );
 }
 
-function CoachMap({ seatClass, selectedSeat, onSelect }) {
+function CoachMap({ seatClass, selectedSeat, recommendedSeatNumbers, onSelect }) {
   const config = classInfo[seatClass];
 
   const select = (seat) => {
@@ -186,6 +222,7 @@ function CoachMap({ seatClass, selectedSeat, onSelect }) {
                     key={seat.number}
                     seat={seat}
                     selected={selectedSeat === String(seat.number)}
+                    recommended={recommendedSeatNumbers.includes(String(seat.number))}
                     onClick={select}
                   />
                 ))}
@@ -195,6 +232,7 @@ function CoachMap({ seatClass, selectedSeat, onSelect }) {
                 <Seat
                   seat={row.side}
                   selected={selectedSeat === String(row.side.number)}
+                  recommended={recommendedSeatNumbers.includes(String(row.side.number))}
                   onClick={select}
                 />
               </div>
@@ -230,6 +268,7 @@ function CoachMap({ seatClass, selectedSeat, onSelect }) {
                     key={seat.number}
                     seat={seat}
                     selected={selectedSeat === String(seat.number)}
+                    recommended={recommendedSeatNumbers.includes(String(seat.number))}
                     onClick={select}
                   />
                 ))}
@@ -265,6 +304,7 @@ function CoachMap({ seatClass, selectedSeat, onSelect }) {
                   seat={seat}
                   chair
                   selected={selectedSeat === String(seat.number)}
+                  recommended={recommendedSeatNumbers.includes(String(seat.number))}
                   onClick={select}
                 />
               ))}
@@ -279,6 +319,7 @@ function CoachMap({ seatClass, selectedSeat, onSelect }) {
                   seat={seat}
                   chair
                   selected={selectedSeat === String(seat.number)}
+                  recommended={recommendedSeatNumbers.includes(String(seat.number))}
                   onClick={select}
                 />
               ))}
@@ -319,6 +360,9 @@ export default function AddJourney() {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
   const [success, setSuccess] = useState("");
+
+  const recommendedSeats = getRecommendedSeats(form.seatClass, form.seatPreference);
+  const recommendedSeatNumbers = recommendedSeats.map(seat => String(seat.number));
 
   const update = (event) => {
     setForm(prev => ({
@@ -524,8 +568,41 @@ export default function AddJourney() {
               <CoachMap
                 seatClass={form.seatClass}
                 selectedSeat={form.seatNumber}
+                recommendedSeatNumbers={recommendedSeatNumbers}
                 onSelect={chooseSeat}
               />
+
+              <div className="aj-recommendation-panel">
+                <div className="aj-recommendation-heading">
+                  <div>
+                    <strong>Recommended for your class</strong>
+                    <p>
+                      {form.seatPreference === "ANY"
+                        ? (classInfo[form.seatClass].kind === "chair"
+                          ? "Window seats are suggested as a starting preference."
+                          : "Lower berths are suggested as a starting preference.")
+                        : `${form.seatPreference.replaceAll("_", " ")} preference selected.`}
+                    </p>
+                  </div>
+                  <span className="aj-recommendation-tag">SMART SUGGESTION</span>
+                </div>
+                <div className="aj-recommendation-seats">
+                  {recommendedSeats.map(seat => (
+                    <button
+                      type="button"
+                      key={seat.number}
+                      className={`aj-recommendation-seat ${form.seatNumber === String(seat.number) ? "active" : ""}`}
+                      onClick={() => chooseSeat({ number: String(seat.number), type: seat.type })}
+                    >
+                      <strong>{seat.number}</strong>
+                      <span>{seat.type.replaceAll("_", " ")}</span>
+                    </button>
+                  ))}
+                </div>
+                <small className="aj-recommendation-note">
+                  Suggestions only. Confirm the berth/seat printed on your ticket before submitting.
+                </small>
+              </div>
 
               <div className="aj-map-legend">
                 {classInfo[form.seatClass].kind === "chair" ? (
@@ -595,7 +672,7 @@ export default function AddJourney() {
               >
                 {getPreferenceOptions(form.seatClass).map(item => (
                   <option key={item} value={item}>
-                    {item.replaceAll("_", " ")}
+                    {item === "ANY" ? "No preference" : item.replaceAll("_", " ")}
                   </option>
                 ))}
               </select>
