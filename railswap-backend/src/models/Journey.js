@@ -207,6 +207,8 @@ const journeySchema = new mongoose.Schema(
                 "UPPER",
                 "SIDE_LOWER",
                 "SIDE_UPPER",
+                "WINDOW",
+                "AISLE",
                 "ANY",
             ],
             default: "ANY",
