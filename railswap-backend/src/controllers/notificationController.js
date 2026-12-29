@@ -33,3 +33,19 @@ export const markAllNotificationsRead = async (req, res) => {
     return res.status(500).json({ success: false, message: "Unable to update notifications." });
   }
 };
+
+
+// Permanently remove all notifications belonging to the authenticated user.
+export const deleteAllNotifications = async (req, res) => {
+  try {
+    const result = await Notification.deleteMany({ user: req.user._id });
+    return res.json({
+      success: true,
+      message: "All notifications permanently deleted.",
+      deletedCount: result.deletedCount || 0,
+    });
+  } catch (error) {
+    console.error("Delete all notifications:", error);
+    return res.status(500).json({ success: false, message: "Unable to clear notifications." });
+  }
+};

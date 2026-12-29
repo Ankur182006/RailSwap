@@ -451,3 +451,8 @@
         flex-direction: column;
     }
 }
+.notification-toolbar-actions{display:flex;align-items:center;gap:8px}
+.clear-all-btn{padding:9px 13px;border:1px solid #f0caca;border-radius:8px;background:#fff;color:#b42318;font-size:12px;font-weight:650;cursor:pointer;transition:.2s ease}
+.clear-all-btn:hover:not(:disabled){background:#fff5f5;border-color:#e7a5a5}
+.clear-all-btn:disabled{opacity:.45;cursor:not-allowed}
+@media(max-width:650px){.notification-toolbar-actions{width:100%;flex-direction:column}.notification-toolbar-actions button{width:100%}}

@@ -395,6 +395,7 @@ export const api = {
     markNotificationRead: (id) => apiRequest(`/notifications/${id}/read`, { method: "PATCH" }),
 
     markAllNotificationsRead: () => apiRequest("/notifications/read-all", { method: "PATCH" }),
+    deleteAllNotifications: () => apiRequest("/notifications/clear-all", { method: "DELETE" }),
 
     getReceivedRequests: () =>
         apiRequest(
@@ -459,6 +460,12 @@ export const api = {
             xhr.send(form);
         });
     },
+    editChatMessage: (conversationId, isSeatSwap, messageId, text) => apiRequest(
+        isSeatSwap
+            ? `/chat/seatswap/${conversationId}/messages/${messageId}`
+            : `/chat/${conversationId}/messages/${messageId}`,
+        { method: "PATCH", body: JSON.stringify({ text }) }
+    ),
     deleteChatMessage: (conversationId, isSeatSwap, messageId) => apiRequest(
         isSeatSwap
             ? `/chat/seatswap/${conversationId}/messages/${messageId}`

@@ -136,6 +136,23 @@ export default function Notifications() {
         }
     };
 
+    const clearAll = async () => {
+        if (!items.length || busy) return;
+        if (!window.confirm("Permanently delete all notifications? This cannot be undone.")) return;
+        setBusy(true);
+        setError("");
+        try {
+            await api.deleteAllNotifications();
+            setItems([]);
+            setFilter("all");
+            window.dispatchEvent(new Event("notificationsCleared"));
+        } catch (e) {
+            setError(e.message || "Unable to clear notifications.");
+        } finally {
+            setBusy(false);
+        }
+    };
+
     const markAll = async () => {
         setBusy(true);
         setError("");
@@ -218,13 +235,23 @@ export default function Notifications() {
                             ))}
                         </div>
 
-                        <button
-                            className="mark-all-btn"
-                            onClick={markAll}
-                            disabled={busy || unreadCount === 0}
-                        >
-                            {busy ? "Updating..." : "✓ Mark all as read"}
-                        </button>
+                        <div className="notification-toolbar-actions">
+                            <button
+                                className="mark-all-btn"
+                                onClick={markAll}
+                                disabled={busy || unreadCount === 0}
+                            >
+                                {busy ? "Updating..." : "✓ Mark all as read"}
+                            </button>
+                            <button
+                                className="clear-all-btn"
+                                onClick={clearAll}
+                                disabled={busy || items.length === 0}
+                                title="Permanently delete all notifications"
+                            >
+                                {busy ? "Please wait…" : "Clear all"}
+                            </button>
+                        </div>
                     </div>
 
                     {loading ? (

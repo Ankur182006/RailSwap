@@ -90,9 +90,9 @@ function AppLayout() {
   const navigate = useNavigate();
   const [notificationToast, setNotificationToast] = useState(null);
 
-  // Inactivity timeout: automatically end an authenticated session after 15 minutes.
+  // Inactivity timeout: automatically end an authenticated session after 10 minutes.
   useEffect(() => {
-    const IDLE_LIMIT_MS = 15 * 60 * 1000;
+    const IDLE_LIMIT_MS = 10 * 60 * 1000;
     let idleTimer;
     const clearSession = (reason = "idle") => {
       localStorage.removeItem("token");

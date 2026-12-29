@@ -15,6 +15,7 @@ const chatMessageSchema = new mongoose.Schema({
   attachments: { type: [attachmentSchema], default: [] },
   readAt: { type: Date, default: null },
   deletedAt: { type: Date, default: null },
+  editedAt: { type: Date, default: null },
 }, { timestamps: true });
 
 chatMessageSchema.pre("validate", function () {

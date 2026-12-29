@@ -1,0 +1,13 @@
+RailSwap upgrade changes in this package
+
+Implemented in this update:
+- Permanently clear all notifications for the authenticated user (DELETE /api/notifications/clear-all).
+- Notifications page has a confirmed Clear all action; navbar unread state clears immediately.
+- Authenticated user inactivity timeout changed from 15 to 10 minutes, with existing activity reset and cross-tab handling retained.
+- Messages navigation label changed to an accessible chat icon.
+- Text-only chat messages can be edited by their sender; edits broadcast over Socket.IO and show an edited marker.
+- Existing sender-only delete endpoint remains delete-for-everyone behavior in this app.
+
+Not yet implemented:
+- View Once secure single-open media, per-user delete-for-me, replies/quotes, reactions, forwarding, delivered/read receipts, online/last-seen, typing state, group chats, voice/video calling, and end-to-end encryption.
+These require additional data-model, access-control, socket, and UI work; this package does not claim they are complete.

@@ -68,6 +68,7 @@ const serializeMessage = (req, message) => ({
     url: attachmentUrl(req, message, a.fileId),
   })),
   createdAt: message.createdAt,
+  editedAt: message.editedAt || null,
   deletedAt: message.deletedAt || null,
 });
 
@@ -209,6 +210,42 @@ export const downloadChatAttachment = async (req, res) => {
   } catch (error) {
     console.error("Download chat attachment:", error);
     if (!res.headersSent) res.status(500).json({ success: false, message: "Unable to open attachment." });
+  }
+};
+
+
+export const editChatMessage = async (req, res) => {
+  try {
+    const conversation = await getConversation(req);
+    if (guardConversation(conversation, res)) return;
+    if (!mongoose.isValidObjectId(req.params.messageId)) {
+      return res.status(400).json({ success: false, message: "Invalid message ID." });
+    }
+    const text = String(req.body?.text || "").trim();
+    if (!text) return res.status(400).json({ success: false, message: "Message cannot be empty." });
+    if (text.length > 2000) return res.status(400).json({ success: false, message: "Message cannot exceed 2000 characters." });
+
+    const message = await ChatMessage.findOne({
+      _id: req.params.messageId,
+      ...conversationFields(conversation),
+      sender: req.user._id,
+      deletedAt: null,
+      attachments: { $size: 0 },
+    });
+    if (!message) return res.status(404).json({ success: false, message: "Message not found, cannot be edited, or contains attachments." });
+
+    message.text = text;
+    message.editedAt = new Date();
+    await message.save();
+    const populated = await ChatMessage.findById(message._id).populate("sender", "name").lean();
+    const payload = serializeMessage(req, populated);
+    const doc = conversation.proposal || conversation.request;
+    const room = conversation.proposal ? `chat:seatswap:${doc._id}` : `chat:${doc._id}`;
+    req.app.get("io")?.to(room).emit("chat:message-updated", payload);
+    return res.json({ success: true, message: payload });
+  } catch (error) {
+    console.error("Edit chat message:", error);
+    return res.status(500).json({ success: false, message: "Unable to edit message." });
   }
 };
 

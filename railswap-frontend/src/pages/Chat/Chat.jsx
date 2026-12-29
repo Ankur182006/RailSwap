@@ -120,6 +120,10 @@ export default function Chat() {
                 setMessages((current) => current.some((m) => String(m._id) === String(message._id))
                     ? current : [...current, message]);
             });
+            socket.on("chat:message-updated", (updated) => {
+                if (!active) return;
+                setMessages((current) => current.map((m) => String(m._id) === String(updated._id) ? updated : m));
+            });
             socket.on("chat:message-deleted", (deleted) => {
                 if (!active) return;
                 setMessages((current) => current.map((m) => String(m._id) === String(deleted._id)
@@ -195,6 +199,18 @@ export default function Chat() {
         }
     };
 
+    const editMessage = async (message) => {
+        const nextText = window.prompt("Edit message", message.text || "");
+        if (nextText === null || nextText.trim() === "" || nextText.trim() === message.text) return;
+        try {
+            const response = await api.editChatMessage(conversationId, isSeatSwap, message._id, nextText.trim());
+            const updated = response?.message || response?.data?.message;
+            if (updated) setMessages((current) => current.map((m) => String(m._id) === String(message._id) ? updated : m));
+        } catch (err) {
+            setError(err.message || "Unable to edit message.");
+        }
+    };
+
     const deleteMessage = async (messageId) => {
         if (!window.confirm("Delete this message for everyone?")) return;
         try {
@@ -239,6 +255,7 @@ export default function Chat() {
                                     <div className="rs-chat-bubble">
                                         {!mine && <small>{message.sender?.name || "Passenger"}</small>}
                                         {message.text && <p>{message.text}</p>}
+                                        {message.editedAt && !message.deletedAt && <small className="rs-chat-edited">edited</small>}
                                         {!message.deletedAt && (message.attachments || []).map((attachment) =>
                                             <AttachmentPreview key={String(attachment.fileId)} attachment={attachment} />
                                         )}
@@ -247,7 +264,10 @@ export default function Chat() {
                                             <time>{message.createdAt ? new Date(message.createdAt).toLocaleString("en-IN", {
                                                 hour: "2-digit", minute: "2-digit", day: "2-digit", month: "short"
                                             }) : ""}</time>
-                                            {mine && !message.deletedAt && <button type="button" onClick={() => deleteMessage(message._id)} className="rs-chat-delete">Delete</button>}
+                                            {mine && !message.deletedAt && <>
+                                                {!message.attachments?.length && <button type="button" onClick={() => editMessage(message)} className="rs-chat-delete">Edit</button>}
+                                                <button type="button" onClick={() => deleteMessage(message._id)} className="rs-chat-delete">Delete for everyone</button>
+                                            </>}
                                         </div>
                                     </div>
                                 </div>

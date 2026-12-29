@@ -6,6 +6,7 @@ import {
   uploadChatAttachments,
   downloadChatAttachment,
   deleteChatMessage,
+  editChatMessage,
 } from "../controllers/chatController.js";
 
 const router = express.Router();
@@ -100,6 +101,7 @@ router.get("/seatswap/:proposalId/messages", getChatMessages);
 router.post("/seatswap/:proposalId/messages", sendChatMessage);
 router.post("/seatswap/:proposalId/messages/attachments", parseChatMultipart, uploadChatAttachments);
 router.get("/seatswap/:proposalId/messages/:messageId/attachments/:fileId", downloadChatAttachment);
+router.patch("/seatswap/:proposalId/messages/:messageId", editChatMessage);
 router.delete("/seatswap/:proposalId/messages/:messageId", deleteChatMessage);
 
 // Legacy ExchangeRequest chat routes
@@ -107,6 +109,7 @@ router.get("/:requestId/messages", getChatMessages);
 router.post("/:requestId/messages", sendChatMessage);
 router.post("/:requestId/messages/attachments", parseChatMultipart, uploadChatAttachments);
 router.get("/:requestId/messages/:messageId/attachments/:fileId", downloadChatAttachment);
+router.patch("/:requestId/messages/:messageId", editChatMessage);
 router.delete("/:requestId/messages/:messageId", deleteChatMessage);
 
 export default router;

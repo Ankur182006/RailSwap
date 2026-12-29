@@ -240,18 +240,19 @@ const Navbar = ({ user, logout }) => {
 
         loadNotifications();
 
-        window.addEventListener(
-            "notificationReceived",
-            handleNewNotification
-        );
+        const handleNotificationsCleared = () => {
+            setNotifications([]);
+            setUnreadCount(0);
+        };
+
+        window.addEventListener("notificationReceived", handleNewNotification);
+        window.addEventListener("notificationsCleared", handleNotificationsCleared);
 
         return () => {
             cancelled = true;
 
-            window.removeEventListener(
-                "notificationReceived",
-                handleNewNotification
-            );
+            window.removeEventListener("notificationReceived", handleNewNotification);
+            window.removeEventListener("notificationsCleared", handleNotificationsCleared);
         };
     }, [currentUser]);
 
@@ -455,8 +456,10 @@ const Navbar = ({ user, logout }) => {
                                 className={({ isActive }) =>
                                     `rs-nav-link ${isActive ? "active" : ""}`
                                 }
+                                aria-label="Messages"
+                                title="Messages"
                             >
-                                Messages
+                                <span className="rs-messages-nav-icon" aria-hidden="true">💬</span>
                             </NavLink>
                         )}
 
