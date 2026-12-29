@@ -1,334 +1,301 @@
-
 import { useEffect, useRef, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import { io } from "socket.io-client";
 import { HugeiconsIcon } from "@hugeicons/react";
-
-import {
-    SendIcon,
-    ArrowLeft01Icon,
-    Message01Icon
-} from "@hugeicons/core-free-icons";
-
+import { SendIcon, ArrowLeft01Icon, Message01Icon } from "@hugeicons/core-free-icons";
 import api from "../../services/api";
 import "./Chat.css";
+
+const MAX_FILES = 5;
+const MAX_SIZE = 12 * 1024 * 1024;
+
+function AttachmentPreview({ attachment }) {
+    const [objectUrl, setObjectUrl] = useState("");
+    const [failed, setFailed] = useState(false);
+
+    useEffect(() => {
+        let active = true;
+        let createdUrl = "";
+        api.getChatAttachmentBlob(attachment.url)
+            .then((blob) => {
+                if (!active) return;
+                createdUrl = URL.createObjectURL(blob);
+                setObjectUrl(createdUrl);
+            })
+            .catch(() => active && setFailed(true));
+        return () => {
+            active = false;
+            if (createdUrl) URL.revokeObjectURL(createdUrl);
+        };
+    }, [attachment.url]);
+
+    const isImage = attachment.mimeType?.startsWith("image/");
+    const isVideo = attachment.mimeType?.startsWith("video/");
+    const isPdf = attachment.mimeType === "application/pdf";
+    const size = `${(attachment.size / (1024 * 1024)).toFixed(2)} MB`;
+
+    if (failed) return <div className="rs-chat-file-error">Could not load {attachment.originalName}</div>;
+    if (!objectUrl) return <div className="rs-chat-file-loading">Loading {attachment.originalName}…</div>;
+
+    if (isImage) {
+        return <a className="rs-chat-image-link" href={objectUrl} target="_blank" rel="noreferrer">
+            <img className="rs-chat-image" src={objectUrl} alt={attachment.originalName} />
+            <span>{attachment.originalName} · {size}</span>
+        </a>;
+    }
+    if (isVideo) {
+        return <div className="rs-chat-video-wrap">
+            <video className="rs-chat-video" src={objectUrl} controls preload="metadata" />
+            <span>{attachment.originalName} · {size}</span>
+        </div>;
+    }
+    if (isPdf) {
+        return <div className="rs-chat-file-card">
+            <span className="rs-chat-file-icon">PDF</span>
+            <span className="rs-chat-file-name"><strong>{attachment.originalName}</strong><small>{size}</small></span>
+            <a href={objectUrl} target="_blank" rel="noreferrer">Open</a>
+            <a href={objectUrl} download={attachment.originalName}>Download</a>
+        </div>;
+    }
+    return <div className="rs-chat-file-card">
+        <span className="rs-chat-file-icon">FILE</span>
+        <span className="rs-chat-file-name"><strong>{attachment.originalName}</strong><small>{size}</small></span>
+        <a href={objectUrl} download={attachment.originalName}>Download</a>
+    </div>;
+}
 
 export default function Chat() {
     const { requestId, proposalId } = useParams();
     const conversationId = proposalId || requestId;
     const isSeatSwap = Boolean(proposalId);
-
     const [messages, setMessages] = useState([]);
     const [text, setText] = useState("");
+    const [selectedFiles, setSelectedFiles] = useState([]);
     const [loading, setLoading] = useState(true);
     const [sending, setSending] = useState(false);
+    const [uploadProgress, setUploadProgress] = useState(0);
     const [error, setError] = useState("");
-
     const bottomRef = useRef(null);
+    const fileInputRef = useRef(null);
 
     const userId = (() => {
         try {
-            const user = JSON.parse(
-                localStorage.getItem("currentUser") || "null"
-            );
-
+            const user = JSON.parse(localStorage.getItem("currentUser") || "null");
             return String(user?._id || user?.id || "");
-        } catch {
-            return "";
-        }
+        } catch { return ""; }
     })();
 
-    // LOAD MESSAGES + SOCKET CONNECTION
     useEffect(() => {
         let active = true;
         let socket;
-
         const loadMessages = async () => {
             try {
                 setLoading(true);
                 setError("");
-
-                const response = await (isSeatSwap ? api.getSeatSwapChatMessages(conversationId) : api.getChatMessages(conversationId));
-
+                const response = await (isSeatSwap
+                    ? api.getSeatSwapChatMessages(conversationId)
+                    : api.getChatMessages(conversationId));
                 const payload = response?.data ?? response;
-
-                const fetchedMessages =
-                    payload?.messages ||
-                    payload?.data?.messages ||
-                    [];
-
-                if (active) {
-                    setMessages(fetchedMessages);
-                }
+                if (active) setMessages(payload?.messages || payload?.data?.messages || []);
             } catch (err) {
-                console.error("Chat loading error:", err);
-
-                if (active) {
-                    setError(
-                        err.response?.data?.message ||
-                        err.message ||
-                        "Unable to load conversation."
-                    );
-                }
+                if (active) setError(err.message || "Unable to load conversation.");
             } finally {
-                if (active) {
-                    setLoading(false);
-                }
+                if (active) setLoading(false);
             }
         };
-
         loadMessages();
 
         const token = localStorage.getItem("token");
-
         if (token) {
             const configuredApiUrl = import.meta.env.VITE_API_BASE_URL || "";
             const socketUrl = import.meta.env.VITE_SOCKET_URL ||
                 (configuredApiUrl ? configuredApiUrl.replace(/\/api\/?$/, "") : window.location.origin);
-            socket = io(socketUrl, {
-                auth: { token },
-                transports: ["websocket", "polling"]
-            });
-
+            socket = io(socketUrl, { auth: { token }, transports: ["websocket", "polling"] });
             socket.on("connect", () => {
-                console.log("Chat socket connected:", socket.id);
-
-                socket.emit("chat:join", isSeatSwap ? { proposalId: conversationId, conversationType:"seatswap" } : { requestId });
+                socket.emit("chat:join", isSeatSwap
+                    ? { proposalId: conversationId, conversationType: "seatswap" }
+                    : { requestId });
             });
-
-            socket.on("connect_error", (err) => {
-                console.error("Socket connection error:", err.message);
-
-                if (active) {
-                    setError("Live chat connection failed. Please refresh.");
-                }
-            });
-
+            socket.on("connect_error", (err) => active && setError(`Live chat connection failed: ${err.message}`));
             socket.on("chat:new-message", (message) => {
-                const messageConversationId = isSeatSwap ? (message.swapProposal?._id || message.swapProposal) : (message.request?._id || message.request || message.requestId);
-                if (String(messageConversationId) !== String(conversationId)) {
-                    return;
-                }
-
+                const id = isSeatSwap
+                    ? (message.swapProposal?._id || message.swapProposal)
+                    : (message.request?._id || message.request || message.requestId);
+                if (String(id) !== String(conversationId) || !active) return;
+                setMessages((current) => current.some((m) => String(m._id) === String(message._id))
+                    ? current : [...current, message]);
+            });
+            socket.on("chat:message-deleted", (deleted) => {
                 if (!active) return;
-
-                setMessages((current) => {
-                    const alreadyExists = current.some(
-                        (item) => String(item._id) === String(message._id)
-                    );
-
-                    return alreadyExists
-                        ? current
-                        : [...current, message];
-                });
+                setMessages((current) => current.map((m) => String(m._id) === String(deleted._id)
+                    ? { ...m, text: deleted.text, attachments: [], deletedAt: deleted.deletedAt } : m));
             });
-
-            socket.on("chat:error", (payload) => {
-                if (active) {
-                    setError(
-                        payload?.message || "Chat connection failed."
-                    );
-                }
-            });
+            socket.on("chat:error", (payload) => active && setError(payload?.message || "Chat connection failed."));
         }
-
         return () => {
             active = false;
-
             if (socket) {
-                socket.emit("chat:leave", isSeatSwap ? { proposalId: conversationId, conversationType:"seatswap" } : { requestId });
+                socket.emit("chat:leave", isSeatSwap
+                    ? { proposalId: conversationId, conversationType: "seatswap" }
+                    : { requestId });
                 socket.disconnect();
             }
         };
-    }, [conversationId, isSeatSwap]);
+    }, [conversationId, isSeatSwap, requestId]);
 
-    // AUTO SCROLL
-    useEffect(() => {
-        if (bottomRef.current) {
-            bottomRef.current.scrollIntoView({
-                behavior: "smooth",
-                block: "end"
-            });
+    useEffect(() => bottomRef.current?.scrollIntoView({ behavior: "smooth", block: "end" }), [messages]);
+
+    const addFiles = (event) => {
+        const incoming = Array.from(event.target.files || []);
+        event.target.value = "";
+        if (selectedFiles.length + incoming.length > MAX_FILES) {
+            setError(`You can attach up to ${MAX_FILES} files per message.`);
+            return;
         }
-    }, [messages]);
+        const tooLarge = incoming.find((file) => file.size > MAX_SIZE);
+        if (tooLarge) {
+            setError(`${tooLarge.name} is larger than 12 MB.`);
+            return;
+        }
+        setError("");
+        setSelectedFiles((current) => [...current, ...incoming]);
+    };
 
-    // SEND MESSAGE
     const send = async (event) => {
         event.preventDefault();
-
         const clean = text.trim();
-
-        if (!clean || sending) return;
-
+        if ((!clean && !selectedFiles.length) || sending) return;
         setSending(true);
         setError("");
-
         try {
-            const response = await (isSeatSwap ? api.sendSeatSwapChatMessage(conversationId, clean) : api.sendChatMessage(conversationId, clean));
-
-            const payload = response?.data ?? response;
-
-            const message =
-                payload?.message ||
-                payload?.data?.message;
-
-            if (!message) {
-                throw new Error("Message response was invalid.");
-            }
-
-            setMessages((current) => {
-                const exists = current.some(
-                    (item) => String(item._id) === String(message._id)
+            let response;
+            if (selectedFiles.length) {
+                response = await api.uploadChatAttachments(
+                    conversationId, isSeatSwap, selectedFiles, clean, setUploadProgress
                 );
-
-                return exists ? current : [...current, message];
-            });
-
+            } else {
+                response = await (isSeatSwap
+                    ? api.sendSeatSwapChatMessage(conversationId, clean)
+                    : api.sendChatMessage(conversationId, clean));
+            }
+            const message = response?.message || response?.data?.message;
+            if (!message) throw new Error("Message response was invalid.");
+            setMessages((current) => current.some((m) => String(m._id) === String(message._id))
+                ? current : [...current, message]);
             setText("");
+            setSelectedFiles([]);
+            setUploadProgress(0);
         } catch (err) {
-            console.error("Send message error:", err);
-
-            setError(
-                err.response?.data?.message ||
-                err.message ||
-                "Message could not be sent."
-            );
+            setError(err.message || "Message could not be sent.");
         } finally {
             setSending(false);
+        }
+    };
+
+    const deleteMessage = async (messageId) => {
+        if (!window.confirm("Delete this message for everyone?")) return;
+        try {
+            const response = await api.deleteChatMessage(conversationId, isSeatSwap, messageId);
+            const deleted = response?.message || response?.data?.message;
+            setMessages((current) => current.map((m) => String(m._id) === String(messageId)
+                ? { ...m, text: deleted?.text || "This message was deleted.", attachments: [], deletedAt: new Date().toISOString() }
+                : m));
+        } catch (err) {
+            setError(err.message || "Unable to delete message.");
         }
     };
 
     return (
         <main className="rs-chat-page">
             <section className="rs-chat-shell">
-
                 <header className="rs-chat-header">
-
-                    <Link
-                        to={isSeatSwap ? "/my-swaps" : "/seat-swap"}
-                        className="rs-chat-back"
-                    >
-                        <HugeiconsIcon
-                            icon={ArrowLeft01Icon}
-                            size={19}
-                        />
+                    <Link to={isSeatSwap ? "/my-swaps" : "/seat-swap"} className="rs-chat-back">
+                        <HugeiconsIcon icon={ArrowLeft01Icon} size={19} />
                         {isSeatSwap ? "My Swaps" : "Requests"}
                     </Link>
-
                     <div className="rs-chat-title">
-                        <span>
-                            <HugeiconsIcon
-                                icon={Message01Icon}
-                                size={22}
-                            />
-                        </span>
-
+                        <span><HugeiconsIcon icon={Message01Icon} size={22} /></span>
                         <div>
                             <h1>{isSeatSwap ? "SeatSwap Chat" : "Exchange Chat"}</h1>
-                            <p>
-                                Private conversation for this accepted swap
-                            </p>
+                            <p>Private conversation for this accepted swap</p>
                         </div>
                     </div>
-
-                    <span className="rs-chat-secure">
-                        Private
-                    </span>
-
+                    <span className="rs-chat-secure">Private</span>
                 </header>
 
-                {error && (
-                    <div className="rs-chat-error">
-                        {error}
-                    </div>
-                )}
+                {error && <div className="rs-chat-error">{error}</div>}
 
                 <div className="rs-chat-messages">
-
-                    {loading ? (
-                        <p className="rs-chat-empty">
-                            Loading conversation...
-                        </p>
-                    ) : messages.length === 0 ? (
-                        <p className="rs-chat-empty">
-                            No messages yet. Start the conversation.
-                        </p>
-                    ) : (
+                    {loading ? <p className="rs-chat-empty">Loading conversation...</p> :
+                        messages.length === 0 ? <p className="rs-chat-empty">No messages yet. Start the conversation.</p> :
                         messages.map((message) => {
-                            const senderId = String(
-                                message.sender?._id ||
-                                message.sender ||
-                                ""
-                            );
-
+                            const senderId = String(message.sender?._id || message.sender || "");
                             const mine = senderId === userId;
-
                             return (
-                                <div
-                                    key={message._id}
-                                    className={`rs-chat-row ${mine ? "mine" : ""
-                                        }`}
-                                >
+                                <div key={message._id} className={`rs-chat-row ${mine ? "mine" : ""}`}>
                                     <div className="rs-chat-bubble">
-
-                                        {!mine && (
-                                            <small>
-                                                {message.sender?.name ||
-                                                    "Passenger"}
-                                            </small>
+                                        {!mine && <small>{message.sender?.name || "Passenger"}</small>}
+                                        {message.text && <p>{message.text}</p>}
+                                        {!message.deletedAt && (message.attachments || []).map((attachment) =>
+                                            <AttachmentPreview key={String(attachment.fileId)} attachment={attachment} />
                                         )}
-
-                                        <p>{message.text}</p>
-
-                                        <time>
-                                            {message.createdAt
-                                                ? new Date(
-                                                    message.createdAt
-                                                ).toLocaleString("en-IN", {
-                                                    hour: "2-digit",
-                                                    minute: "2-digit",
-                                                    day: "2-digit",
-                                                    month: "short"
-                                                })
-                                                : ""}
-                                        </time>
-
+                                        {message.deletedAt && <p className="rs-chat-deleted">This message was deleted.</p>}
+                                        <div className="rs-chat-message-meta">
+                                            <time>{message.createdAt ? new Date(message.createdAt).toLocaleString("en-IN", {
+                                                hour: "2-digit", minute: "2-digit", day: "2-digit", month: "short"
+                                            }) : ""}</time>
+                                            {mine && !message.deletedAt && <button type="button" onClick={() => deleteMessage(message._id)} className="rs-chat-delete">Delete</button>}
+                                        </div>
                                     </div>
                                 </div>
                             );
-                        })
-                    )}
-
+                        })}
                     <div ref={bottomRef} />
-
                 </div>
 
-                <form
-                    className="rs-chat-compose"
-                    onSubmit={send}
-                >
-                    <input
-                        value={text}
-                        onChange={(e) => setText(e.target.value)}
-                        maxLength={2000}
-                        placeholder="Write a message..."
-                        aria-label="Message"
-                    />
-
-                    <button
-                        type="submit"
-                        disabled={!text.trim() || sending}
-                        aria-label="Send message"
-                    >
-                        <HugeiconsIcon
-                            icon={SendIcon}
-                            size={19}
+                <form className="rs-chat-compose rs-chat-compose-media" onSubmit={send}>
+                    <div className="rs-chat-compose-main">
+                        <input
+                            value={text}
+                            onChange={(e) => setText(e.target.value)}
+                            maxLength={2000}
+                            placeholder="Write a message..."
+                            aria-label="Message"
                         />
-
-                        {sending ? "Sending" : "Send"}
-                    </button>
+                        <input
+                            ref={fileInputRef}
+                            className="rs-chat-hidden-file"
+                            type="file"
+                            multiple
+                            accept="image/jpeg,image/png,image/webp,image/gif,application/pdf,video/mp4,video/webm,text/plain,text/csv,.doc,.docx,.xls,.xlsx,.ppt,.pptx"
+                            onChange={addFiles}
+                        />
+                        <button type="button" className="rs-chat-attach" onClick={() => fileInputRef.current?.click()} disabled={sending} aria-label="Attach files">
+                            + Attach
+                        </button>
+                        <button type="submit" disabled={(!text.trim() && !selectedFiles.length) || sending}>
+                            <HugeiconsIcon icon={SendIcon} size={19} />
+                            {sending ? "Sending" : "Send"}
+                        </button>
+                    </div>
+                    {selectedFiles.length > 0 && (
+                        <div className="rs-chat-selected-files">
+                            {selectedFiles.map((file, index) => (
+                                <span key={`${file.name}-${file.lastModified}`}>
+                                    {file.name} ({(file.size / 1024 / 1024).toFixed(2)} MB)
+                                    <button type="button" onClick={() => setSelectedFiles((current) => current.filter((_, i) => i !== index))}>×</button>
+                                </span>
+                            ))}
+                        </div>
+                    )}
+                    {sending && selectedFiles.length > 0 && (
+                        <div className="rs-chat-upload-progress">
+                            <div style={{ width: `${uploadProgress}%` }} />
+                            <span>{uploadProgress}% uploaded</span>
+                        </div>
+                    )}
+                    <small className="rs-chat-upload-hint">Up to 5 files per message · 12 MB each · Images, PDF, videos and documents</small>
                 </form>
-
             </section>
         </main>
     );

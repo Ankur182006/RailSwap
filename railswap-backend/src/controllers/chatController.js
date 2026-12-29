@@ -1,274 +1,243 @@
-
 import mongoose from "mongoose";
-
+import { GridFSBucket } from "mongodb";
 import ExchangeRequest from "../models/ExchangeRequest.js";
 import SwapProposal from "../models/SwapProposal.js";
 import ChatMessage from "../models/ChatMessage.js";
 import { createNotification } from "../services/notificationService.js";
 
-const isMember = (document, userId, fields) => {
-  if (!document || !userId) return false;
+const MAX_FILE_SIZE = 12 * 1024 * 1024;
+const MAX_FILES = 5;
+const bucket = () => new GridFSBucket(mongoose.connection.db, { bucketName: "chatMedia" });
 
-  return fields.some(
-    (field) =>
-      document[field] &&
-      String(document[field]) === String(userId)
-  );
-};
+const isMember = (document, userId, fields) =>
+  Boolean(document && userId && fields.some((field) => document[field] && String(document[field]) === String(userId)));
 
-// Find the conversation and verify that the logged-in user belongs to it.
 const getConversation = async (req) => {
   const userId = req.user?._id;
+  if (!userId) return { unauthorized: true };
 
-  if (!userId) {
-    return { unauthorized: true };
-  }
-
-  // SeatSwap conversation
   if (req.params.proposalId) {
-    const proposalId = req.params.proposalId;
-
-    if (!mongoose.isValidObjectId(proposalId)) {
-      return { error: "Invalid SeatSwap proposal ID." };
-    }
-
-    const proposal = await SwapProposal.findById(proposalId);
-
-    if (!proposal) {
-      return { error: "SeatSwap conversation not found." };
-    }
-
-    if (
-      !isMember(proposal, userId, [
-        "requester",
-        "requestOwner",
-      ])
-    ) {
-      return { forbidden: true };
-    }
-
-    if (!["accepted", "completed"].includes(proposal.status)) {
-      return { locked: true };
-    }
-
+    if (!mongoose.isValidObjectId(req.params.proposalId)) return { error: "Invalid SeatSwap proposal ID." };
+    const proposal = await SwapProposal.findById(req.params.proposalId);
+    if (!proposal) return { error: "SeatSwap conversation not found." };
+    if (!isMember(proposal, userId, ["requester", "requestOwner"])) return { forbidden: true };
+    if (!["accepted", "completed"].includes(proposal.status)) return { locked: true };
     return { proposal };
   }
 
-  // Legacy ExchangeRequest conversation
   const requestId = req.params.requestId;
-
-  if (!mongoose.isValidObjectId(requestId)) {
-    return { error: "Invalid conversation ID." };
-  }
-
+  if (!mongoose.isValidObjectId(requestId)) return { error: "Invalid conversation ID." };
   const request = await ExchangeRequest.findById(requestId);
-
-  if (!request) {
-    return { error: "Conversation not found." };
-  }
-
-  if (
-    !isMember(request, userId, [
-      "requester",
-      "receiver",
-    ])
-  ) {
-    return { forbidden: true };
-  }
-
-  if (request.status !== "accepted") {
-    return { locked: true };
-  }
-
+  if (!request) return { error: "Conversation not found." };
+  if (!isMember(request, userId, ["requester", "receiver"])) return { forbidden: true };
+  if (request.status !== "accepted") return { locked: true };
   return { request };
 };
 
 const guardConversation = (conversation, res) => {
-  if (conversation.unauthorized) {
-    res.status(401).json({
-      success: false,
-      message: "Please login to continue.",
-    });
-    return true;
-  }
-
-  if (conversation.error) {
-    res.status(404).json({
-      success: false,
-      message: conversation.error,
-    });
-    return true;
-  }
-
-  if (conversation.forbidden) {
-    res.status(403).json({
-      success: false,
-      message: "You are not a member of this conversation.",
-    });
-    return true;
-  }
-
-  if (conversation.locked) {
-    res.status(403).json({
-      success: false,
-      message: "Chat is available after swap acceptance.",
-    });
-    return true;
-  }
-
+  if (conversation.unauthorized) return res.status(401).json({ success: false, message: "Please login to continue." }), true;
+  if (conversation.error) return res.status(404).json({ success: false, message: conversation.error }), true;
+  if (conversation.forbidden) return res.status(403).json({ success: false, message: "You are not a member of this conversation." }), true;
+  if (conversation.locked) return res.status(403).json({ success: false, message: "Chat is available after swap acceptance." }), true;
   return false;
 };
 
-// GET conversation messages
-export const getChatMessages = async (req, res) => {
+const conversationFields = (conversation) => conversation.proposal
+  ? { swapProposal: conversation.proposal._id }
+  : { request: conversation.request._id };
+
+const attachmentUrl = (req, message, fileId) => {
+  const base = req.baseUrl || "/api/chat";
+  const conversationPath = message.swapProposal
+    ? `/seatswap/${message.swapProposal}/messages`
+    : `/${message.request}/messages`;
+  return `${base}${conversationPath}/${message._id}/attachments/${fileId}`;
+};
+
+const serializeMessage = (req, message) => ({
+  _id: message._id,
+  request: message.request,
+  swapProposal: message.swapProposal,
+  sender: message.sender,
+  text: message.text || "",
+  attachments: (message.attachments || []).map((a) => ({
+    fileId: a.fileId,
+    originalName: a.originalName,
+    mimeType: a.mimeType,
+    size: a.size,
+    url: attachmentUrl(req, message, a.fileId),
+  })),
+  createdAt: message.createdAt,
+  deletedAt: message.deletedAt || null,
+});
+
+const notifyOtherParticipant = async (req, conversation, isSeatSwap, document) => {
+  const otherUserId = isSeatSwap
+    ? (String(document.requester) === String(req.user._id) ? document.requestOwner : document.requester)
+    : (String(document.requester) === String(req.user._id) ? document.receiver : document.requester);
   try {
-    const conversation = await getConversation(req);
-
-    if (guardConversation(conversation, res)) {
-      return;
+    if (otherUserId) {
+      await createNotification(req.app.get("io"), {
+        userId: otherUserId,
+        title: "New chat message",
+        message: `${req.user.name || "Passenger"} sent you a message.`,
+        type: "system",
+        requestId: isSeatSwap ? null : document._id,
+        actionUrl: isSeatSwap ? `/chat/seatswap/${document._id}` : `/chat/${document._id}`,
+      });
     }
-
-    const filter = conversation.proposal
-      ? {
-        swapProposal: conversation.proposal._id,
-      }
-      : {
-        request: conversation.request._id,
-      };
-
-    const messages = await ChatMessage.find(filter)
-      .populate("sender", "name")
-      .sort({ createdAt: 1 })
-      .limit(500)
-      .lean();
-
-    return res.status(200).json({
-      success: true,
-      messages,
-    });
-  } catch (error) {
-    console.error("Get chat messages:", error);
-
-    return res.status(500).json({
-      success: false,
-      message: "Unable to load messages.",
-    });
+  } catch (err) {
+    console.error("Chat notification failed; message is saved:", err.message);
   }
 };
 
-// POST a new message
+const emitMessage = (req, conversation, message) => {
+  const io = req.app.get("io");
+  const doc = conversation.proposal || conversation.request;
+  const room = conversation.proposal ? `chat:seatswap:${doc._id}` : `chat:${doc._id}`;
+  if (io) io.to(room).emit("chat:new-message", message);
+};
+
+export const getChatMessages = async (req, res) => {
+  try {
+    const conversation = await getConversation(req);
+    if (guardConversation(conversation, res)) return;
+    const messages = await ChatMessage.find(conversationFields(conversation))
+      .populate("sender", "name").sort({ createdAt: 1 }).limit(500).lean();
+    return res.status(200).json({ success: true, messages: messages.map((m) => serializeMessage(req, m)) });
+  } catch (error) {
+    console.error("Get chat messages:", error);
+    return res.status(500).json({ success: false, message: "Unable to load messages." });
+  }
+};
+
 export const sendChatMessage = async (req, res) => {
   try {
-    const messageText = String(req.body?.text || "").trim();
-
-    if (!messageText) {
-      return res.status(400).json({
-        success: false,
-        message: "Please enter a message.",
-      });
-    }
-
-    if (messageText.length > 2000) {
-      return res.status(400).json({
-        success: false,
-        message: "Message cannot exceed 2000 characters.",
-      });
-    }
-
+    const text = String(req.body?.text || "").trim();
+    if (!text) return res.status(400).json({ success: false, message: "Please enter a message." });
+    if (text.length > 2000) return res.status(400).json({ success: false, message: "Message cannot exceed 2000 characters." });
     const conversation = await getConversation(req);
-
-    if (guardConversation(conversation, res)) {
-      return;
-    }
-
-    const isSeatSwap = Boolean(conversation.proposal);
-    const document = isSeatSwap
-      ? conversation.proposal
-      : conversation.request;
-
-    // Save the message in MongoDB.
-    const messageData = {
-      sender: req.user._id,
-      text: messageText,
-    };
-
-    if (isSeatSwap) {
-      messageData.swapProposal = document._id;
-    } else {
-      messageData.request = document._id;
-    }
-
-    const savedMessage = await ChatMessage.create(messageData);
-
-    const populatedMessage = await ChatMessage.findById(
-      savedMessage._id
-    ).populate("sender", "name");
-
-    const messagePayload = {
-      _id: populatedMessage._id,
-      request: populatedMessage.request,
-      swapProposal: populatedMessage.swapProposal,
-      sender: populatedMessage.sender,
-      text: populatedMessage.text,
-      createdAt: populatedMessage.createdAt,
-    };
-
-    // Emit the message to the correct Socket.IO room.
-    const io = req.app.get("io");
-
-    const room = isSeatSwap
-      ? `chat:seatswap:${document._id}`
-      : `chat:${document._id}`;
-
-    if (io) {
-      io.to(room).emit("chat:new-message", messagePayload);
-    }
-
-    // Identify the other passenger.
-    const otherUserId = isSeatSwap
-      ? (
-        String(document.requester) === String(req.user._id)
-          ? document.requestOwner
-          : document.requester
-      )
-      : (
-        String(document.requester) === String(req.user._id)
-          ? document.receiver
-          : document.requester
-      );
-
-    // Notifications are best-effort.
-    // A notification failure must not undo a successfully saved message.
-    try {
-      if (otherUserId) {
-        await createNotification(io, {
-          userId: otherUserId,
-          title: "New chat message",
-          message: `${req.user.name || "Passenger"} sent you a message.`,
-          type: "system",
-          requestId: isSeatSwap ? null : document._id,
-          actionUrl: isSeatSwap
-            ? `/chat/seatswap/${document._id}`
-            : `/chat/${document._id}`,
-        });
-      }
-    } catch (notificationError) {
-      console.error(
-        "Chat notification failed. Message was saved:",
-        notificationError
-      );
-    }
-
-    return res.status(201).json({
-      success: true,
-      message: messagePayload,
-    });
+    if (guardConversation(conversation, res)) return;
+    const message = await ChatMessage.create({ ...conversationFields(conversation), sender: req.user._id, text });
+    const populated = await ChatMessage.findById(message._id).populate("sender", "name").lean();
+    const payload = serializeMessage(req, populated);
+    emitMessage(req, conversation, payload);
+    await notifyOtherParticipant(req, conversation, Boolean(conversation.proposal), conversation.proposal || conversation.request);
+    return res.status(201).json({ success: true, message: payload });
   } catch (error) {
     console.error("Send chat message:", error);
+    return res.status(500).json({ success: false, message: error.message || "Unable to send message." });
+  }
+};
 
-    return res.status(500).json({
-      success: false,
-      message: error.message || "Unable to send message.",
+export const uploadChatAttachments = async (req, res) => {
+  const uploadedIds = [];
+  try {
+    const conversation = await getConversation(req);
+    if (guardConversation(conversation, res)) return;
+    const files = req.files || [];
+    const text = String(req.body?.text || "").trim();
+    if (!files.length) return res.status(400).json({ success: false, message: "Select at least one file." });
+    if (files.length > MAX_FILES) return res.status(400).json({ success: false, message: `You can attach up to ${MAX_FILES} files at once.` });
+    if (text.length > 2000) return res.status(400).json({ success: false, message: "Message cannot exceed 2000 characters." });
+
+    const attachments = [];
+    for (const file of files) {
+      const upload = bucket().openUploadStream(file.originalname, {
+        contentType: file.mimetype,
+        metadata: { uploadedBy: String(req.user._id) },
+      });
+      await new Promise((resolve, reject) => {
+        upload.once("error", reject);
+        upload.once("finish", resolve);
+        upload.end(file.buffer);
+      });
+      uploadedIds.push(upload.id);
+      attachments.push({
+        fileId: upload.id,
+        originalName: file.originalname,
+        mimeType: file.mimetype,
+        size: file.size,
+      });
+    }
+
+    const message = await ChatMessage.create({
+      ...conversationFields(conversation),
+      sender: req.user._id,
+      text,
+      attachments,
     });
+    const populated = await ChatMessage.findById(message._id).populate("sender", "name").lean();
+    const payload = serializeMessage(req, populated);
+    emitMessage(req, conversation, payload);
+    await notifyOtherParticipant(req, conversation, Boolean(conversation.proposal), conversation.proposal || conversation.request);
+    return res.status(201).json({ success: true, message: payload });
+  } catch (error) {
+    // Remove orphaned GridFS files if the message record could not be saved.
+    for (const id of uploadedIds) {
+      try { await bucket().delete(id); } catch {}
+    }
+    console.error("Upload chat attachments:", error);
+    return res.status(500).json({ success: false, message: error.message || "Unable to upload attachments." });
+  }
+};
+
+export const downloadChatAttachment = async (req, res) => {
+  try {
+    const conversation = await getConversation(req);
+    if (guardConversation(conversation, res)) return;
+    if (!mongoose.isValidObjectId(req.params.messageId) || !mongoose.isValidObjectId(req.params.fileId)) {
+      return res.status(400).json({ success: false, message: "Invalid attachment reference." });
+    }
+    const message = await ChatMessage.findOne({
+      _id: req.params.messageId,
+      ...conversationFields(conversation),
+      "attachments.fileId": req.params.fileId,
+      deletedAt: null,
+    });
+    if (!message) return res.status(404).json({ success: false, message: "Attachment not found." });
+    const attachment = message.attachments.find((a) => String(a.fileId) === String(req.params.fileId));
+    res.setHeader("Content-Type", attachment.mimeType);
+    res.setHeader("Content-Length", attachment.size);
+    res.setHeader("X-Content-Type-Options", "nosniff");
+    const inline = attachment.mimeType.startsWith("image/") || attachment.mimeType === "application/pdf" || attachment.mimeType.startsWith("video/");
+    const safeName = attachment.originalName.replace(/["\r\n]/g, "_");
+    res.setHeader("Content-Disposition", `${inline ? "inline" : "attachment"}; filename="${safeName}"`);
+    const stream = bucket().openDownloadStream(new mongoose.Types.ObjectId(req.params.fileId));
+    stream.on("error", () => { if (!res.headersSent) res.status(404).end(); else res.destroy(); });
+    stream.pipe(res);
+  } catch (error) {
+    console.error("Download chat attachment:", error);
+    if (!res.headersSent) res.status(500).json({ success: false, message: "Unable to open attachment." });
+  }
+};
+
+export const deleteChatMessage = async (req, res) => {
+  try {
+    const conversation = await getConversation(req);
+    if (guardConversation(conversation, res)) return;
+    if (!mongoose.isValidObjectId(req.params.messageId)) return res.status(400).json({ success: false, message: "Invalid message ID." });
+    const message = await ChatMessage.findOne({
+      _id: req.params.messageId,
+      ...conversationFields(conversation),
+      sender: req.user._id,
+      deletedAt: null,
+    });
+    if (!message) return res.status(404).json({ success: false, message: "Message not found or you cannot delete it." });
+    for (const attachment of message.attachments || []) {
+      try { await bucket().delete(attachment.fileId); } catch (err) { console.error("GridFS cleanup:", err.message); }
+    }
+    message.deletedAt = new Date();
+    message.text = "This message was deleted.";
+    message.attachments = [];
+    await message.save();
+    const payload = { _id: message._id, deletedAt: message.deletedAt, text: message.text, attachments: [] };
+    const doc = conversation.proposal || conversation.request;
+    const room = conversation.proposal ? `chat:seatswap:${doc._id}` : `chat:${doc._id}`;
+    req.app.get("io")?.to(room).emit("chat:message-deleted", payload);
+    return res.json({ success: true, message: payload });
+  } catch (error) {
+    console.error("Delete chat message:", error);
+    return res.status(500).json({ success: false, message: "Unable to delete message." });
   }
 };

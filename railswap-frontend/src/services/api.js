@@ -433,6 +433,46 @@ export const api = {
     sendChatMessage: (requestId, text) => apiRequest(`/chat/${requestId}/messages`, { method: "POST", body: JSON.stringify({ text }) }),
     getSeatSwapChatMessages: (proposalId) => apiRequest(`/chat/seatswap/${proposalId}/messages`),
     sendSeatSwapChatMessage: (proposalId, text) => apiRequest(`/chat/seatswap/${proposalId}/messages`, { method: "POST", body: JSON.stringify({ text }) }),
+    uploadChatAttachments: (conversationId, isSeatSwap, files, text = "", onProgress = () => {}) => {
+        const token = localStorage.getItem("token");
+        const form = new FormData();
+        Array.from(files).forEach((file) => form.append("files", file));
+        if (text) form.append("text", text);
+        const path = isSeatSwap
+            ? `/chat/seatswap/${conversationId}/messages/attachments`
+            : `/chat/${conversationId}/messages/attachments`;
+        return new Promise((resolve, reject) => {
+            const xhr = new XMLHttpRequest();
+            xhr.open("POST", `${API_BASE_URL}${path}`);
+            if (token) xhr.setRequestHeader("Authorization", `Bearer ${token}`);
+            xhr.upload.onprogress = (event) => {
+                if (event.lengthComputable) onProgress(Math.round((event.loaded / event.total) * 100));
+            };
+            xhr.onload = () => {
+                let data = {};
+                try { data = JSON.parse(xhr.responseText || "{}"); } catch {}
+                if (xhr.status >= 200 && xhr.status < 300) resolve(data);
+                else reject(new Error(data.message || "Attachment upload failed."));
+            };
+            xhr.onerror = () => reject(new Error("Network error while uploading attachment."));
+            xhr.onabort = () => reject(new Error("Attachment upload cancelled."));
+            xhr.send(form);
+        });
+    },
+    deleteChatMessage: (conversationId, isSeatSwap, messageId) => apiRequest(
+        isSeatSwap
+            ? `/chat/seatswap/${conversationId}/messages/${messageId}`
+            : `/chat/${conversationId}/messages/${messageId}`,
+        { method: "DELETE" }
+    ),
+    getChatAttachmentBlob: async (url) => {
+        const token = localStorage.getItem("token");
+        const response = await fetch(url.startsWith("http") ? url : `${API_BASE_URL.replace(/\/api$/, "")}${url}`, {
+            headers: token ? { Authorization: `Bearer ${token}` } : {},
+        });
+        if (!response.ok) throw new Error("Unable to open attachment.");
+        return response.blob();
+    },
     getPendingPnrReviews: () => apiRequest("/admin/pnr-reviews"),
     reviewJourneyPnr: (journeyId, decision, note="") => apiRequest(`/admin/journeys/${journeyId}/pnr-review`, { method:"PUT", body:JSON.stringify({decision,note}) }),
 
