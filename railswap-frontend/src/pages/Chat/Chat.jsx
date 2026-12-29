@@ -1,8 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { Link, useParams } from "react-router-dom";
-import { io } from "socket.io-client";
-import { HugeiconsIcon } from "@hugeicons/react";
-import { SendIcon, ArrowLeft01Icon, Message01Icon } from "@hugeicons/core-free-icons";
+import { createAuthenticatedSocket } from "../../services/socket";
 import api from "../../services/api";
 import "./Chat.css";
 
@@ -107,10 +105,7 @@ export default function Chat() {
 
         const token = localStorage.getItem("token");
         if (token) {
-            const configuredApiUrl = import.meta.env.VITE_API_BASE_URL || "";
-            const socketUrl = import.meta.env.VITE_SOCKET_URL ||
-                (configuredApiUrl ? configuredApiUrl.replace(/\/api\/?$/, "") : window.location.origin);
-            socket = io(socketUrl, { auth: { token }, transports: ["websocket", "polling"] });
+            socket = createAuthenticatedSocket(token);
             socket.on("connect", () => {
                 socket.emit("chat:join", isSeatSwap
                     ? { proposalId: conversationId, conversationType: "seatswap" }
@@ -210,11 +205,11 @@ export default function Chat() {
             <section className="rs-chat-shell">
                 <header className="rs-chat-header">
                     <Link to={isSeatSwap ? "/my-swaps" : "/seat-swap"} className="rs-chat-back">
-                        <HugeiconsIcon icon={ArrowLeft01Icon} size={19} />
+                        <span aria-hidden="true">←</span>
                         {isSeatSwap ? "My Swaps" : "Requests"}
                     </Link>
                     <div className="rs-chat-title">
-                        <span><HugeiconsIcon icon={Message01Icon} size={22} /></span>
+                        <span aria-hidden="true">✉</span>
                         <div>
                             <h1>{isSeatSwap ? "SeatSwap Chat" : "Exchange Chat"}</h1>
                             <p>Private conversation for this accepted swap</p>
@@ -274,7 +269,7 @@ export default function Chat() {
                             + Attach
                         </button>
                         <button type="submit" disabled={(!text.trim() && !selectedFiles.length) || sending}>
-                            <HugeiconsIcon icon={SendIcon} size={19} />
+                            <span aria-hidden="true">➤</span>
                             {sending ? "Sending" : "Send"}
                         </button>
                     </div>

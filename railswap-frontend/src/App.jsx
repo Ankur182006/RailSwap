@@ -1,5 +1,7 @@
 import { useEffect, useState } from "react";
-import { io } from "socket.io-client";
+import { createAuthenticatedSocket } from "./services/socket";
+import { api } from "./services/api";
+import "./App.css";
 import {
   BrowserRouter,
   Routes,
@@ -86,7 +88,7 @@ function AdminRoute({ children }) {
 function AppLayout() {
   const location = useLocation();
   const navigate = useNavigate();
-  const [swapNotice, setSwapNotice] = useState("");
+  const [notificationToast, setNotificationToast] = useState(null);
 
   // Inactivity timeout: automatically end an authenticated session after 15 minutes.
   useEffect(() => {
@@ -143,37 +145,96 @@ function AppLayout() {
 
   useEffect(() => {
     let socket;
+    let toastTimer;
+
     const connectSocket = () => {
       const token = localStorage.getItem("token");
       if (!token) {
-        if (socket) socket.disconnect();
+        socket?.disconnect();
         socket = null;
         return;
       }
       if (socket?.connected) return;
-      if (socket) socket.disconnect();
-      socket = io("/", { auth: { token }, transports: ["websocket", "polling"] });
-      const notify = (message, payload = null) => {
-        setSwapNotice(message);
-        window.dispatchEvent(new CustomEvent("notificationReceived", { detail: payload }));
+
+      socket?.disconnect();
+      socket = createAuthenticatedSocket(token);
+
+      socket?.on("connect", () => {
+        console.info("RailSwap live notifications connected.");
+      });
+
+      socket?.on("notification:new", (notification) => {
+        if (!notification?._id) return;
+
+        window.dispatchEvent(
+          new CustomEvent("notificationReceived", { detail: notification })
+        );
+
+        setNotificationToast({
+          id: String(notification._id),
+          title: notification.title || "New RailSwap notification",
+          message: notification.message || "You have a new update.",
+          actionUrl: notification.actionUrl || "",
+          createdAt: notification.createdAt || new Date().toISOString(),
+        });
+
+        window.clearTimeout(toastTimer);
+        toastTimer = window.setTimeout(() => setNotificationToast(null), 7000);
+
         if ("Notification" in window && Notification.permission === "granted") {
-          try { new Notification("RailSwap", { body: message }); } catch { /* browser notification may be blocked */ }
+          try {
+            new Notification(notification.title || "RailSwap", {
+              body: notification.message || "You have a new update.",
+            });
+          } catch {
+            // Browser notifications are optional; the in-app toast remains available.
+          }
         }
-        window.setTimeout(() => setSwapNotice(""), 6000);
-      };
-      socket.on("notification:new", (notification) => notify(notification.message, notification));
-      socket.on("connect_error", (error) => console.warn("RailSwap live notifications:", error.message));
+      });
+
+      socket?.on("connect_error", (error) => {
+        console.warn("RailSwap live notifications connection failed:", error.message);
+      });
     };
+
     connectSocket();
-    const handleAuthChange = () => { if (socket) socket.disconnect(); socket = null; connectSocket(); };
+
+    const handleAuthChange = () => {
+      socket?.disconnect();
+      socket = null;
+      connectSocket();
+    };
+
     window.addEventListener("authChanged", handleAuthChange);
     window.addEventListener("storage", handleAuthChange);
+
     return () => {
+      window.clearTimeout(toastTimer);
       window.removeEventListener("authChanged", handleAuthChange);
       window.removeEventListener("storage", handleAuthChange);
       socket?.disconnect();
     };
   }, []);
+
+  const openNotificationToast = async () => {
+    if (!notificationToast) return;
+    const target = notificationToast.actionUrl;
+    setNotificationToast(null);
+
+    if (notificationToast.id) {
+      try {
+        await api.markNotificationRead(notificationToast.id);
+      } catch {
+        // Navigation should not be blocked if marking as read fails.
+      }
+    }
+
+    if (typeof target === "string" && target.startsWith("/") && !target.startsWith("//")) {
+      navigate(target);
+    } else {
+      navigate("/notifications");
+    }
+  };
 
   // Admin pages par normal Navbar/Footer nahi dikhega
   const isAdminPage =
@@ -184,7 +245,31 @@ function AppLayout() {
   return (
     <>
       {!isAdminPage && <Navbar />}
-      {swapNotice && <div role="status" style={{ position: "fixed", zIndex: 9999, right: 20, top: 80, maxWidth: 360, padding: "14px 18px", borderRadius: 12, background: "#173b63", color: "white", boxShadow: "0 8px 24px #0003" }}>{swapNotice}</div>}
+      {notificationToast && (
+        <div className="rs-live-toast" role="status" aria-live="polite">
+          <button
+            type="button"
+            className="rs-live-toast-main"
+            onClick={openNotificationToast}
+            aria-label={`Open notification: ${notificationToast.title}`}
+          >
+            <span className="rs-live-toast-icon" aria-hidden="true">🔔</span>
+            <span className="rs-live-toast-copy">
+              <strong>{notificationToast.title}</strong>
+              <span>{notificationToast.message}</span>
+              <small>View update</small>
+            </span>
+          </button>
+          <button
+            type="button"
+            className="rs-live-toast-close"
+            onClick={() => setNotificationToast(null)}
+            aria-label="Dismiss notification"
+          >
+            ×
+          </button>
+        </div>
+      )}
 
       <main>
         <Routes>
