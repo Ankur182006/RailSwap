@@ -586,7 +586,7 @@ const Login = () => {
 
             <div className="login-image-overlay">
                 <div className="login-brand-badge">
-                    🚆 RailSwap
+                    <i className="fa-solid fa-train" aria-hidden="true" /> RailSwap
                 </div>
 
                 <h2>
@@ -602,7 +602,7 @@ const Login = () => {
                 </p>
 
                 <div className="login-train-info">
-                    <span>🚆</span>
+                    <span><i className="fa-solid fa-train" aria-hidden="true" /></span>
 
                     <div>
                         <strong>
@@ -643,7 +643,7 @@ const Login = () => {
                             <div className="login-header">
 
                                 <div className="login-logo">
-                                    🔐
+                                    <i className="fa-solid fa-shield-halved" aria-hidden="true" />
                                 </div>
 
                                 <h1>
@@ -662,7 +662,7 @@ const Login = () => {
 
                             {error && (
                                 <div className="login-error">
-                                    ⚠️ {error}
+                                    <i className="fa-solid fa-triangle-exclamation" aria-hidden="true" /> {error}
                                 </div>
                             )}
 
@@ -670,7 +670,7 @@ const Login = () => {
 
                             {success && (
                                 <div className="login-success">
-                                    ✓ {success}
+                                    <i className="fa-solid fa-circle-check" aria-hidden="true" /> {success}
                                 </div>
                             )}
 
@@ -686,7 +686,7 @@ const Login = () => {
                                     <div className="forgot-info-box">
 
                                         <span>
-                                            🔑
+                                            <i className="fa-solid fa-key" aria-hidden="true" />
                                         </span>
 
                                         <div>
@@ -762,7 +762,7 @@ const Login = () => {
                                         <div className="reset-account-box">
 
                                             <span>
-                                                ✉️
+                                                <i className="fa-solid fa-envelope" aria-hidden="true" />
                                             </span>
 
                                             <div>
@@ -985,7 +985,7 @@ const Login = () => {
                             <div className="login-header">
 
                                 <div className="login-logo">
-                                    🔐
+                                    <i className="fa-solid fa-shield-halved" aria-hidden="true" />
                                 </div>
 
                                 <h1>
@@ -1003,13 +1003,13 @@ const Login = () => {
 
                             {success && (
                                 <div className="login-success">
-                                    ✓ {success}
+                                    <i className="fa-solid fa-circle-check" aria-hidden="true" /> {success}
                                 </div>
                             )}
 
                             {error && (
                                 <div className="login-error">
-                                    ⚠️ {error}
+                                    <i className="fa-solid fa-triangle-exclamation" aria-hidden="true" /> {error}
                                 </div>
                             )}
 
@@ -1138,7 +1138,7 @@ const Login = () => {
                         <div className="login-header">
 
                             <div className="login-logo">
-                                🚆
+                                <i className="fa-solid fa-train" aria-hidden="true" />
                             </div>
 
                             <h1>
@@ -1154,13 +1154,13 @@ const Login = () => {
 
                         {error && (
                             <div className="login-error">
-                                ⚠️ {error}
+                                <i className="fa-solid fa-triangle-exclamation" aria-hidden="true" /> {error}
                             </div>
                         )}
 
                         {success && (
                             <div className="login-success">
-                                ✓ {success}
+                                <i className="fa-solid fa-circle-check" aria-hidden="true" /> {success}
                             </div>
                         )}
 
@@ -1250,7 +1250,7 @@ const Login = () => {
                         </form>
 
                         <div className="login-security-note">
-                            🔒 Password + OTP
+                            <i className="fa-solid fa-lock" aria-hidden="true" /> Password + OTP
                             verification protects
                             your RailSwap account.
                         </div>

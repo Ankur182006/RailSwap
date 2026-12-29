@@ -168,7 +168,7 @@ export default function MyProfile() {
                         </div>
 
                         <div className="security-status">
-                            <div className="security-symbol">✉</div>
+                            <div className="security-symbol"><i className="fa-solid fa-envelope" aria-hidden="true" /></div>
                             <div>
                                 <strong>Email Verification</strong>
                                 <p>
@@ -194,7 +194,7 @@ export default function MyProfile() {
                 </div>
 
                 <section className="profile-privacy">
-                    <div className="privacy-icon">🔒</div>
+                    <div className="privacy-icon"><i className="fa-solid fa-lock" aria-hidden="true" /></div>
                     <div>
                         <h3>Your privacy matters</h3>
                         <p>

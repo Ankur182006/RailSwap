@@ -4,3 +4,12 @@
     font-family: 'Roboto', sans-serif;
     box-sizing: border-box;
 }
+/* Font Awesome icon system: use consistent alignment throughout RailSwap. */
+.fa-solid, .fa-regular, .fa-brands {
+    display: inline-block;
+    line-height: 1;
+    vertical-align: -0.08em;
+}
+button .fa-solid, a .fa-solid, button .fa-regular, a .fa-regular {
+    pointer-events: none;
+}

@@ -247,7 +247,7 @@ export default function MySwaps() {
                                 <article className="swaps-stat" key={label}>
                                     <div className="swaps-stat-top">
                                         <span>{label}</span>
-                                        <span className="swaps-stat-icon">{icon === "check" ? "✓" : icon === "send" ? "↗" : icon === "inbox" ? "↓" : "▤"}</span>
+                                        <span className="swaps-stat-icon"><i className={icon === "check" ? "fa-solid fa-circle-check" : icon === "send" ? "fa-solid fa-paper-plane" : icon === "inbox" ? "fa-solid fa-inbox" : "fa-solid fa-list"} aria-hidden="true" /></span>
                                     </div>
                                     <strong>{number}</strong>
                                 </article>
@@ -297,10 +297,10 @@ export default function MySwaps() {
                                             <article className="swap-record" key={`${item.type}-${item._id}`}>
                                                 <div className="swap-record-icon">
                                                     {item.type === "request"
-                                                        ? "🚆"
+                                                        ? <i className="fa-solid fa-train" aria-hidden="true" />
                                                         : item.type === "completed"
-                                                            ? "✓"
-                                                            : "↔"}
+                                                            ? <i className="fa-solid fa-circle-check" aria-hidden="true" />
+                                                            : <i className="fa-solid fa-arrows-left-right" aria-hidden="true" />}
                                                 </div>
 
                                                 <div className="swap-record-content">

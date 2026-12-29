@@ -229,11 +229,11 @@ export default function Chat() {
             <section className="rs-chat-shell">
                 <header className="rs-chat-header">
                     <Link to={isSeatSwap ? "/my-swaps" : "/seat-swap"} className="rs-chat-back">
-                        <span aria-hidden="true">←</span>
+                        <i className="fa-solid fa-arrow-left" aria-hidden="true" />
                         {isSeatSwap ? "My Swaps" : "Requests"}
                     </Link>
                     <div className="rs-chat-title">
-                        <span aria-hidden="true">✉</span>
+                        <span aria-hidden="true"><i className="fa-solid fa-comments" aria-hidden="true" /></span>
                         <div>
                             <h1>{isSeatSwap ? "SeatSwap Chat" : "Exchange Chat"}</h1>
                             <p>Private conversation for this accepted swap</p>
@@ -265,8 +265,8 @@ export default function Chat() {
                                                 hour: "2-digit", minute: "2-digit", day: "2-digit", month: "short"
                                             }) : ""}</time>
                                             {mine && !message.deletedAt && <>
-                                                {!message.attachments?.length && <button type="button" onClick={() => editMessage(message)} className="rs-chat-delete">Edit</button>}
-                                                <button type="button" onClick={() => deleteMessage(message._id)} className="rs-chat-delete">Delete for everyone</button>
+                                                {!message.attachments?.length && <button type="button" onClick={() => editMessage(message)} className="rs-chat-delete"><i className="fa-solid fa-pen" aria-hidden="true" /> Edit</button>}
+                                                <button type="button" onClick={() => deleteMessage(message._id)} className="rs-chat-delete"><i className="fa-solid fa-trash" aria-hidden="true" /> Delete for everyone</button>
                                             </>}
                                         </div>
                                     </div>
@@ -294,10 +294,10 @@ export default function Chat() {
                             onChange={addFiles}
                         />
                         <button type="button" className="rs-chat-attach" onClick={() => fileInputRef.current?.click()} disabled={sending} aria-label="Attach files">
-                            + Attach
+                            <i className="fa-solid fa-paperclip" aria-hidden="true" /> Attach
                         </button>
                         <button type="submit" disabled={(!text.trim() && !selectedFiles.length) || sending}>
-                            <span aria-hidden="true">➤</span>
+                            <span aria-hidden="true"><i className="fa-solid fa-paper-plane" aria-hidden="true" /></span>
                             {sending ? "Sending" : "Send"}
                         </button>
                     </div>

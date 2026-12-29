@@ -235,13 +235,13 @@ const FindMatches = () => {
 
                 {error && (
                     <div className="error-message">
-                        ❌ {error}
+                        <i className="fa-solid fa-circle-xmark" aria-hidden="true" /> {error}
                     </div>
                 )}
 
                 {success && (
                     <div className="success-message">
-                        ✓ {success}
+                        <i className="fa-solid fa-circle-check" aria-hidden="true" /> {success}
                     </div>
                 )}
 

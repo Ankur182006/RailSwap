@@ -84,11 +84,11 @@ const Register = () => {
                 <div className="register-image-panel">
                     <img src="/images/login-train.jpg" alt="Indian railway train" />
                     <div className="register-image-overlay">
-                        <div className="register-brand-badge">🚆 <span>RailSwap</span></div>
+                        <div className="register-brand-badge"><i className="fa-solid fa-train" aria-hidden="true" /> <span>RailSwap</span></div>
                         <h2>Exchange Seats.<br />Travel Together.</h2>
                         <p>Create your RailSwap account and find compatible railway journeys with verified passengers.</p>
                         <div className="register-train-info">
-                            <span>🚆</span>
+                            <span><i className="fa-solid fa-train" aria-hidden="true" /></span>
                             <div><strong>Smart Seat Exchange</strong><small>Verified journeys • Secure requests</small></div>
                         </div>
                     </div>
@@ -97,13 +97,13 @@ const Register = () => {
                 <div className="register-form-panel">
                     <div className="register-card">
                         <div className="register-header">
-                            <div className="register-logo">🚆</div>
+                            <div className="register-logo"><i className="fa-solid fa-train" aria-hidden="true" /></div>
                             <h1>Create Account</h1>
                             <p>Join RailSwap and exchange railway seats with other passengers.</p>
                         </div>
 
-                        {error && <div className="register-error" role="alert">⚠️ {error}</div>}
-                        {success && <div className="register-success" role="status">✓ {success}</div>}
+                        {error && <div className="register-error" role="alert"><i className="fa-solid fa-triangle-exclamation" aria-hidden="true" /> {error}</div>}
+                        {success && <div className="register-success" role="status"><i className="fa-solid fa-circle-check" aria-hidden="true" /> {success}</div>}
 
                         <form onSubmit={handleSubmit}>
                             <div className="form-group">
@@ -145,7 +145,7 @@ const Register = () => {
                                     placeholder="Confirm password" autoComplete="new-password" required />
                             </div>
 
-                            <div className="password-note">🔒 Password must contain at least 8 characters.</div>
+                            <div className="password-note"><i className="fa-solid fa-lock" aria-hidden="true" /> Password must contain at least 8 characters.</div>
 
                             <button type="submit" className="register-btn" disabled={loading}>
                                 {loading ? "Creating Account..." : "Create Account"}

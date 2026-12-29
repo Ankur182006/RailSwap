@@ -251,7 +251,7 @@ export default function Messages() {
             </div>
           ) : (
             <div className="messages-state">
-              <div className="state-icon">✉</div>
+              <div className="state-icon"><i className="fa-solid fa-envelope" aria-hidden="true" /></div>
               <h3>
                 {search ? "No conversations found" : "No conversations yet"}
               </h3>
@@ -271,7 +271,7 @@ export default function Messages() {
         </section>
 
         <footer className="messages-footer">
-          <span>🔒</span>
+          <span><i className="fa-solid fa-lock" aria-hidden="true" /></span>
           Your conversations are intended only for the swap participants.
           Avoid sharing sensitive ticket or personal information.
         </footer>

@@ -459,7 +459,7 @@ const Navbar = ({ user, logout }) => {
                                 aria-label="Messages"
                                 title="Messages"
                             >
-                                <span className="rs-messages-nav-icon" aria-hidden="true">💬</span>
+                                <span className="rs-messages-nav-icon" aria-hidden="true"><i className="fa-solid fa-comments" aria-hidden="true" /></span>
                             </NavLink>
                         )}
 
@@ -547,7 +547,7 @@ const Navbar = ({ user, logout }) => {
 
                                             {notifications.length === 0 ? (
                                                 <div className="rs-notification-empty">
-                                                    <div className="rs-empty-bell">♧</div>
+                                                    <div className="rs-empty-bell"><i className="fa-regular fa-bell" aria-hidden="true" /></div>
                                                     <strong>No notifications yet</strong>
                                                     <p>
                                                         New swap requests and journey updates
@@ -677,9 +677,9 @@ const Navbar = ({ user, logout }) => {
                                                     )}
                                                 </Link>
 
-                                                <Link to="/messages"><span>✉</span>Messages</Link>
+                                                <Link to="/messages"><span><i className="fa-solid fa-envelope" aria-hidden="true" /></span>Messages</Link>
                                                 <Link to="/my-swaps"><span>⇄</span>My Swaps</Link>
-                                                <Link to="/notifications"><span>♢</span>Notifications</Link>
+                                                <Link to="/notifications"><span><i className="fa-regular fa-bell" aria-hidden="true" /></span>Notifications</Link>
                                                 <Link to="/profile"><span>◎</span>My Profile</Link>
                                                 <Link to="/add-journey">
                                                     <span>＋</span>

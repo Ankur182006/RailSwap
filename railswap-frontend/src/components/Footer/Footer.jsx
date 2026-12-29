@@ -12,7 +12,7 @@ function Footer() {
                 <div className="footer-brand">
 
                     <Link to="/" className="footer-logo">
-                        <span className="footer-logo-icon">🚆</span>
+                        <span className="footer-logo-icon"><i className="fa-solid fa-train" aria-hidden="true" /></span>
                         <span className="footer-logo-text">
                             Rail<span>Swap</span>
                         </span>
@@ -25,9 +25,9 @@ function Footer() {
                     </p>
 
                     <div className="footer-trust">
-                        <span>✓ Passenger Friendly</span>
-                        <span>✓ Mutual Agreement</span>
-                        <span>✓ Easy Connections</span>
+                        <span><i className="fa-solid fa-circle-check" aria-hidden="true" /> Passenger Friendly</span>
+                        <span><i className="fa-solid fa-circle-check" aria-hidden="true" /> Mutual Agreement</span>
+                        <span><i className="fa-solid fa-circle-check" aria-hidden="true" /> Easy Connections</span>
                     </div>
 
                 </div>
@@ -77,7 +77,7 @@ function Footer() {
                 </p>
 
                 <p className="footer-bottom-tagline">
-                    Made for smarter railway journeys <span>♥</span>
+                    Made for smarter railway journeys <i className="fa-solid fa-heart" aria-hidden="true" />
                 </p>
 
             </div>

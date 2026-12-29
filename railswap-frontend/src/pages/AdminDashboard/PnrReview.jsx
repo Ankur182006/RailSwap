@@ -108,7 +108,7 @@ export default function PnrReview() {
                     <div className="pnr-empty">Loading verification queue...</div>
                 ) : items.length === 0 ? (
                     <div className="pnr-empty">
-                        <div className="pnr-empty-icon">✓</div>
+                        <div className="pnr-empty-icon"><i className="fa-solid fa-circle-check" aria-hidden="true" /></div>
                         <h3>All caught up!</h3>
                         <p>There are no pending PNR reviews.</p>
                     </div>
@@ -203,7 +203,7 @@ export default function PnrReview() {
                                         disabled={!!busy}
                                         onClick={() => review(j._id, "approve")}
                                     >
-                                        {busy === j._id ? "Processing..." : "✓ Approve PNR"}
+                                        {busy === j._id ? "Processing..." : <><i className="fa-solid fa-check" aria-hidden="true" /> Approve PNR</>}
                                     </button>
                                 </div>
                             </article>

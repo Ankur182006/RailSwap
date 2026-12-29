@@ -455,7 +455,7 @@ export default function AddJourney() {
             <h1>Add Your Journey</h1>
             <p>Enter your ticket details and select your berth.</p>
           </div>
-          <div className="aj-header-icon">🚆</div>
+          <div className="aj-header-icon"><i className="fa-solid fa-train" aria-hidden="true" /></div>
         </header>
 
         <div className="aj-notice">
@@ -519,7 +519,7 @@ export default function AddJourney() {
                 >
                   <strong>{item}</strong>
                   <span>{classNames[item]}</span>
-                  {form.seatClass === item && <span className="aj-class-check">✓</span>}
+                  {form.seatClass === item && <span className="aj-class-check"><i className="fa-solid fa-check" aria-hidden="true" /></span>}
                 </button>
               ))}
             </div>

@@ -253,7 +253,7 @@ function AppLayout() {
             onClick={openNotificationToast}
             aria-label={`Open notification: ${notificationToast.title}`}
           >
-            <span className="rs-live-toast-icon" aria-hidden="true">🔔</span>
+            <span className="rs-live-toast-icon" aria-hidden="true"><i className="fa-solid fa-bell" aria-hidden="true" /></span>
             <span className="rs-live-toast-copy">
               <strong>{notificationToast.title}</strong>
               <span>{notificationToast.message}</span>

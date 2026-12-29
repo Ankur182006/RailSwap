@@ -1,4 +1,4 @@
-
+﻿
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { api } from "../../services/api";
@@ -7,15 +7,24 @@ import "./Notifications.css";
 const getIcon = (type = "") => {
     const value = String(type).toLowerCase();
 
-    if (value.includes("proposal")) return "⇄";
-    if (value.includes("message") || value.includes("chat")) return "✉";
-    if (value.includes("accepted")) return "✓";
-    if (value.includes("cancel")) return "×";
-    if (value.includes("journey")) return "🚆";
+    if (value.includes("message") || value.includes("chat")) {
+        return "fa-solid fa-comments";
+    }
+    if (value.includes("proposal") || value.includes("request")) {
+        return "fa-solid fa-handshake";
+    }
+    if (value.includes("accepted") || value.includes("success")) {
+        return "fa-solid fa-circle-check";
+    }
+    if (value.includes("rejected") || value.includes("cancel")) {
+        return "fa-solid fa-circle-xmark";
+    }
+    if (value.includes("swap")) {
+        return "fa-solid fa-arrows-rotate";
+    }
 
-    return "🔔";
+    return "fa-solid fa-bell";
 };
-
 const formatDate = (date) => {
     if (!date) return "Recently";
 
@@ -195,7 +204,7 @@ export default function Notifications() {
                     </div>
 
                     <div className="notification-summary">
-                        <div className="notification-summary-icon">🔔</div>
+                        <div className="notification-summary-icon"><i className="fa-solid fa-bell" aria-hidden="true" /></div>
                         <div>
                             <strong>{unreadCount}</strong>
                             <span>Unread updates</span>
@@ -241,7 +250,7 @@ export default function Notifications() {
                                 onClick={markAll}
                                 disabled={busy || unreadCount === 0}
                             >
-                                {busy ? "Updating..." : "✓ Mark all as read"}
+                                {busy ? "Updating..." : <><i className="fa-solid fa-check-double" aria-hidden="true" /> Mark all as read</>}
                             </button>
                             <button
                                 className="clear-all-btn"
@@ -249,7 +258,7 @@ export default function Notifications() {
                                 disabled={busy || items.length === 0}
                                 title="Permanently delete all notifications"
                             >
-                                {busy ? "Please wait…" : "Clear all"}
+                                {busy ? "Please waitâ€¦" : "Clear all"}
                             </button>
                         </div>
                     </div>
@@ -282,7 +291,7 @@ export default function Notifications() {
                                     }}
                                 >
                                     <div className="notification-icon">
-                                        {getIcon(n.type)}
+                                        <i className={getIcon(n.type)} aria-hidden="true" />
                                     </div>
 
                                     <div className="notification-content">
@@ -310,7 +319,7 @@ export default function Notifications() {
                                         <div className="notification-actions">
                                             {getNotificationUrl(n) && (
                                                 <span className="view-notification-link">
-                                                    View details →
+                                                    View details â†’
                                                 </span>
                                             )}
 
@@ -337,7 +346,7 @@ export default function Notifications() {
                         </div>
                     ) : (
                         <div className="notification-empty">
-                            <div className="empty-bell">🔔</div>
+                            <div className="empty-bell"><i className="fa-solid fa-bell" aria-hidden="true" /></div>
 
                             <h3>
                                 {filter === "unread"
@@ -359,7 +368,7 @@ export default function Notifications() {
                 <div className="notifications-footer">
                     <span>RailSwap Notification Centre</span>
                     <Link to="/dashboard">
-                        Back to Dashboard →
+                        Back to Dashboard â†’
                     </Link>
                 </div>
 
@@ -367,3 +376,4 @@ export default function Notifications() {
         </main>
     );
 }
+

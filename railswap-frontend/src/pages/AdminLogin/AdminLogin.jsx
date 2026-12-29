@@ -252,7 +252,7 @@ function AdminLogin() {
                             className="admin-login-success"
                             role="status"
                         >
-                            ✓ {success}
+                            <i className="fa-solid fa-circle-check" aria-hidden="true" /> {success}
                         </div>
                     )}
 

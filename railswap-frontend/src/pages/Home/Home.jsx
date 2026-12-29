@@ -4,28 +4,28 @@ import "./Home.css";
 
 const features = [
     {
-        icon: "⌕",
+        icon: "fa-solid fa-magnifying-glass",
         title: "Find Seat Matches",
         text: "Discover passengers on the same train and date with compatible seat preferences.",
         link: "/find-matches",
         action: "Explore matches",
     },
     {
-        icon: "▣",
+        icon: "fa-solid fa-calendar-plus",
         title: "Add Your Journey",
         text: "Add your verified journey details and let suitable exchange partners find you.",
         link: "/add-journey",
         action: "Add journey",
     },
     {
-        icon: "⇄",
+        icon: "fa-solid fa-arrows-left-right",
         title: "Exchange Requests",
         text: "Review incoming and sent requests. An exchange moves forward only with mutual agreement.",
         link: "/exchange-requests",
         action: "View requests",
     },
     {
-        icon: "🚆",
+        icon: "fa-solid fa-train",
         title: "Train Enquiry",
         text: "Open train information and enquiry services before planning your journey.",
         link: "/train-enquiry",
@@ -109,7 +109,7 @@ function Home() {
                             <button type="button" className="rs-btn-primary" onClick={() => openFeature("/seat-swap")}>Find a seat match <span>→</span></button>
                             <button type="button" className="rs-btn-outline" onClick={() => openFeature("/add-journey")}>Add your journey <span>＋</span></button>
                         </div>
-                        <div className="rs-hero-note"><span>✓</span> Passenger-first matching <i /> <span>✓</span> Mutual agreement</div>
+                        <div className="rs-hero-note"><i className="fa-solid fa-circle-check" aria-hidden="true" /> Passenger-first matching <i /> <i className="fa-solid fa-circle-check" aria-hidden="true" /> Mutual agreement</div>
                     </div>
                     <div className="rs-hero-art" aria-hidden="true">
                         <div className="rs-art-orbit orbit-one" />
@@ -119,8 +119,8 @@ function Home() {
                             <div className="rs-ticket-route"><div><small>FROM</small><strong>DEL</strong><span>New Delhi</span></div><div className="rs-ticket-track">↔</div><div><small>TO</small><strong>BOM</strong><span>Mumbai</span></div></div>
                             <div className="rs-ticket-bottom"><span>TRAVEL TOGETHER</span><b>RS · 01</b></div>
                         </div>
-                        <div className="rs-art-spark spark-one">✦</div>
-                        <div className="rs-art-spark spark-two">✦</div>
+                        <div className="rs-art-spark spark-one"><i className="fa-solid fa-sparkles" aria-hidden="true" /></div>
+                        <div className="rs-art-spark spark-two"><i className="fa-solid fa-sparkles" aria-hidden="true" /></div>
                     </div>
                 </div>
                 <div className="rs-hero-bottom-line" aria-hidden="true" />
@@ -163,7 +163,7 @@ function Home() {
                     <div className="rs-feature-grid">
                         {features.map((feature) => (
                             <article className="rs-feature-card" key={feature.title}>
-                                <div className="rs-feature-top"><span className="rs-feature-icon">{feature.icon}</span><span className="rs-feature-arrow">↗</span></div>
+                                <div className="rs-feature-top"><span className="rs-feature-icon"><i className={feature.icon} aria-hidden="true" /></span><span className="rs-feature-arrow">↗</span></div>
                                 <h3>{feature.title}</h3>
                                 <p>{feature.text}</p>
                                 <button type="button" className="rs-feature-link" onClick={() => openFeature(feature.link)}>{feature.action} <b>→</b></button>
@@ -195,7 +195,7 @@ function Home() {
 
             <section className="rs-train-enquiry-band">
                 <div className="rs-home-container rs-enquiry-inner">
-                    <div className="rs-enquiry-icon" aria-hidden="true">🚆</div>
+                    <div className="rs-enquiry-icon" aria-hidden="true"><i className="fa-solid fa-train" aria-hidden="true" /></div>
                     <div><span>BEFORE YOU BOARD</span><h2>Need train information?</h2><p>Visit Train Enquiry for the railway information available in your app.</p></div>
                     <button type="button" className="rs-enquiry-link" onClick={() => openFeature("/train-enquiry")}>Go to Train Enquiry <b>→</b></button>
                 </div>
