@@ -1,0 +1,14 @@
+RailSwap Font Awesome icon update
+
+- Added Font Awesome Free 6.7.2 stylesheet from cdnjs in the frontend HTML entry point.
+- Replaced pictographic emoji used in frontend JSX with Font Awesome icons.
+- Replaced chat header, attachment, send, edit and delete glyphs with Font Awesome icons.
+- Added consistent icon alignment rules in the global stylesheet.
+- No emoji glyphs remain in the frontend JSX/JS source scan.
+
+Important:
+- This update is an icon-system and UI pass on top of the uploaded project.
+- It does not claim that the full WhatsApp feature roadmap (reply, forwarding, reactions,
+  per-user deletion, read receipts, presence, voice notes, group chat, calls and E2EE)
+  has been implemented. Those require additional backend, database and Socket.IO work.
+- Font Awesome icons are loaded from cdnjs, so clients need network access to that CDN.

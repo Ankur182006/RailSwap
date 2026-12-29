@@ -322,6 +322,18 @@ const Navbar = ({ user, logout }) => {
         }
     };
 
+    const clearNotifications = async () => {
+        if (!notifications.length) return;
+        try {
+            await api.deleteAllNotifications();
+            setNotifications([]);
+            setUnreadCount(0);
+            window.dispatchEvent(new Event("notificationsCleared"));
+        } catch (error) {
+            console.error("Unable to clear notifications:", error);
+        }
+    };
+
     const handleLogout = () => {
         setProfileOpen(false);
         setNotificationsOpen(false);
@@ -491,25 +503,7 @@ const Navbar = ({ user, logout }) => {
                                         aria-label="Open notifications"
                                         aria-expanded={notificationsOpen}
                                     >
-                                        <svg
-                                            viewBox="0 0 24 24"
-                                            fill="none"
-                                            aria-hidden="true"
-                                        >
-                                            <path
-                                                d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9"
-                                                stroke="currentColor"
-                                                strokeWidth="1.8"
-                                                strokeLinecap="round"
-                                                strokeLinejoin="round"
-                                            />
-                                            <path
-                                                d="M10 21h4"
-                                                stroke="currentColor"
-                                                strokeWidth="1.8"
-                                                strokeLinecap="round"
-                                            />
-                                        </svg>
+                                        <i className="fa-regular fa-bell" aria-hidden="true" />
 
                                         {unreadCount > 0 && (
                                             <span className="rs-notification-badge">
@@ -528,14 +522,24 @@ const Navbar = ({ user, logout }) => {
                                                     <h3>Notifications</h3>
                                                 </div>
 
-                                                <button
-                                                    type="button"
-                                                    className="rs-mark-all"
-                                                    onClick={markAllRead}
-                                                    disabled={!unreadCount}
-                                                >
-                                                    Mark all read
-                                                </button>
+                                                <div className="rs-notification-heading-actions">
+                                                    <button
+                                                        type="button"
+                                                        className="rs-mark-all"
+                                                        onClick={markAllRead}
+                                                        disabled={!unreadCount}
+                                                    >
+                                                        Mark all read
+                                                    </button>
+                                                    <button
+                                                        type="button"
+                                                        className="rs-clear-notifications"
+                                                        onClick={clearNotifications}
+                                                        disabled={!notifications.length}
+                                                    >
+                                                        <i className="fa-solid fa-trash-can" aria-hidden="true" /> Clear
+                                                    </button>
+                                                </div>
                                             </div>
 
                                             <div className="rs-notification-summary">
@@ -567,7 +571,7 @@ const Navbar = ({ user, logout }) => {
                                                             }
                                                         >
                                                             <span className="rs-notification-icon">
-                                                                ⇄
+                                                                <i className="fa-solid fa-arrows-left-right" aria-hidden="true" />
                                                             </span>
 
                                                             <span className="rs-notification-content">
@@ -601,7 +605,7 @@ const Navbar = ({ user, logout }) => {
                                                 }}
                                             >
                                                 View exchange requests
-                                                <span>→</span>
+                                                <i className="fa-solid fa-arrow-right" aria-hidden="true" />
                                             </button>
                                         </div>
                                     )}
@@ -627,7 +631,7 @@ const Navbar = ({ user, logout }) => {
                                         <span className="rs-avatar-initials">
                                             {initials}
                                         </span>
-                                        <span className="rs-avatar-chevron">⌄</span>
+                                        <span className="rs-avatar-chevron"><i className="fa-solid fa-chevron-down" aria-hidden="true" /></span>
                                     </button>
 
                                     {profileOpen && (
@@ -655,22 +659,22 @@ const Navbar = ({ user, logout }) => {
 
                                             <div className="rs-profile-links">
                                                 <Link to="/dashboard">
-                                                    <span>⌂</span>
+                                                    <span><i className="fa-solid fa-house" aria-hidden="true" /></span>
                                                     Dashboard
                                                 </Link>
 
                                                 <Link to="/my-journeys">
-                                                    <span>↗</span>
+                                                    <span><i className="fa-solid fa-route" aria-hidden="true" /></span>
                                                     My Journeys
                                                 </Link>
 
                                                 <Link to="/seat-swap">
-                                                    <span>⇄</span>
+                                                    <span><i className="fa-solid fa-arrows-left-right" aria-hidden="true" /></span>
                                                     SeatSwap Hub
                                                 </Link>
 
                                                 <Link to="/exchange-requests">
-                                                    <span>⇄</span>
+                                                    <span><i className="fa-solid fa-arrows-left-right" aria-hidden="true" /></span>
                                                     Exchange Requests
                                                     {pending > 0 && (
                                                         <em>{pending}</em>
@@ -678,11 +682,11 @@ const Navbar = ({ user, logout }) => {
                                                 </Link>
 
                                                 <Link to="/messages"><span><i className="fa-solid fa-envelope" aria-hidden="true" /></span>Messages</Link>
-                                                <Link to="/my-swaps"><span>⇄</span>My Swaps</Link>
+                                                <Link to="/my-swaps"><span><i className="fa-solid fa-repeat" aria-hidden="true" /></span>My Swaps</Link>
                                                 <Link to="/notifications"><span><i className="fa-regular fa-bell" aria-hidden="true" /></span>Notifications</Link>
-                                                <Link to="/profile"><span>◎</span>My Profile</Link>
+                                                <Link to="/profile"><span><i className="fa-regular fa-user" aria-hidden="true" /></span>My Profile</Link>
                                                 <Link to="/add-journey">
-                                                    <span>＋</span>
+                                                    <span><i className="fa-solid fa-plus" aria-hidden="true" /></span>
                                                     Add Journey
                                                 </Link>
                                             </div>
@@ -694,7 +698,7 @@ const Navbar = ({ user, logout }) => {
                                                 className="rs-logout-button"
                                                 onClick={handleLogout}
                                             >
-                                                <span>↪</span>
+                                                <span><i className="fa-solid fa-right-from-bracket" aria-hidden="true" /></span>
                                                 Sign out
                                             </button>
 
@@ -713,7 +717,7 @@ const Navbar = ({ user, logout }) => {
 
                                 <Link to="/register" className="rs-register-link">
                                     Create account
-                                    <span>→</span>
+                                    <span><i className="fa-solid fa-arrow-right" aria-hidden="true" /></span>
                                 </Link>
                             </>
                         )}

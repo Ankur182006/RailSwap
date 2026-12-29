@@ -883,3 +883,40 @@
     }
 }
 .rs-messages-nav-icon{display:inline-grid;place-items:center;font-size:19px;line-height:1;min-width:24px}
+
+
+/* Refined navigation alignment across desktop and tablet */
+.rs-nav-inner { gap: clamp(12px, 1.5vw, 24px); }
+.rs-nav-menu { gap: clamp(8px, 1.2vw, 18px); }
+.rs-nav-links { margin-left: auto; gap: clamp(2px, .35vw, 6px); }
+.rs-nav-link { padding-inline: clamp(8px, .85vw, 13px); font-size: 12px; letter-spacing: .01em; }
+.rs-nav-actions { gap: 9px; margin-left: 0; }
+.rs-messages-nav-icon {
+    width: 40px; height: 40px; border: 1px solid #e7ecf4;
+    border-radius: 12px; color: #52627b; background: #fff; transition: .2s ease;
+}
+.rs-nav-link:hover .rs-messages-nav-icon,
+.rs-nav-link.active .rs-messages-nav-icon {
+    color: #2563eb; border-color: #cfe0ff; background: #eff5ff;
+}
+.rs-notification-button > i { font-size: 19px; }
+@media (min-width: 1051px) {
+    .rs-nav-inner { width: min(1320px, calc(100% - 56px)); }
+}
+@media (max-width: 1050px) and (min-width: 701px) {
+    .rs-nav-inner { gap: 8px; }
+    .rs-nav-link { padding-inline: 7px; font-size: 10.5px; }
+    .rs-messages-nav-icon { width: 36px; height: 36px; }
+}
+
+.rs-notification-heading-actions { display: flex; align-items: center; gap: 10px; }
+.rs-clear-notifications {
+    display: inline-flex; align-items: center; gap: 5px; border: 0;
+    padding: 6px 8px; border-radius: 7px; background: #fff1f1;
+    color: #b53a3a; font-size: 10px; font-weight: 700; cursor: pointer;
+}
+.rs-clear-notifications:disabled { opacity: .45; cursor: not-allowed; }
+@media (max-width: 700px) {
+    .rs-nav-links { margin: 0; gap: 5px; }
+    .rs-nav-link { justify-content: flex-start; min-height: 46px; padding-inline: 14px; font-size: 13px; }
+}

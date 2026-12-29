@@ -431,9 +431,9 @@ export const api = {
         apiRequest(`/exchange-requests/${id}/cancel`, { method: "PUT" }),
 
     getChatMessages: (requestId) => apiRequest(`/chat/${requestId}/messages`),
-    sendChatMessage: (requestId, text) => apiRequest(`/chat/${requestId}/messages`, { method: "POST", body: JSON.stringify({ text }) }),
+    sendChatMessage: (requestId, text, replyTo = null) => apiRequest(`/chat/${requestId}/messages`, { method: "POST", body: JSON.stringify({ text, replyTo }) }),
     getSeatSwapChatMessages: (proposalId) => apiRequest(`/chat/seatswap/${proposalId}/messages`),
-    sendSeatSwapChatMessage: (proposalId, text) => apiRequest(`/chat/seatswap/${proposalId}/messages`, { method: "POST", body: JSON.stringify({ text }) }),
+    sendSeatSwapChatMessage: (proposalId, text, replyTo = null) => apiRequest(`/chat/seatswap/${proposalId}/messages`, { method: "POST", body: JSON.stringify({ text, replyTo }) }),
     uploadChatAttachments: (conversationId, isSeatSwap, files, text = "", onProgress = () => {}) => {
         const token = localStorage.getItem("token");
         const form = new FormData();
@@ -466,11 +466,35 @@ export const api = {
             : `/chat/${conversationId}/messages/${messageId}`,
         { method: "PATCH", body: JSON.stringify({ text }) }
     ),
-    deleteChatMessage: (conversationId, isSeatSwap, messageId) => apiRequest(
+    deleteChatMessage: (conversationId, isSeatSwap, messageId, scope = "everyone") => apiRequest(
         isSeatSwap
             ? `/chat/seatswap/${conversationId}/messages/${messageId}`
             : `/chat/${conversationId}/messages/${messageId}`,
-        { method: "DELETE" }
+        { method: "DELETE", body: JSON.stringify({ scope }) }
+    ),
+    reactToChatMessage: (conversationId, isSeatSwap, messageId, key) => apiRequest(
+        isSeatSwap
+            ? `/chat/seatswap/${conversationId}/messages/${messageId}/reactions`
+            : `/chat/${conversationId}/messages/${messageId}/reactions`,
+        { method: "POST", body: JSON.stringify({ key }) }
+    ),
+    forwardChatMessage: (conversationId, isSeatSwap, messageId, targetId, targetType = "request") => apiRequest(
+        isSeatSwap
+            ? `/chat/seatswap/${conversationId}/messages/${messageId}/forward`
+            : `/chat/${conversationId}/messages/${messageId}/forward`,
+        { method: "POST", body: JSON.stringify({ targetId, targetType }) }
+    ),
+    markChatMessageRead: (conversationId, isSeatSwap, messageId) => apiRequest(
+        isSeatSwap
+            ? `/chat/seatswap/${conversationId}/messages/${messageId}/read`
+            : `/chat/${conversationId}/messages/${messageId}/read`,
+        { method: "POST" }
+    ),
+    markChatMessageDelivered: (conversationId, isSeatSwap, messageId) => apiRequest(
+        isSeatSwap
+            ? `/chat/seatswap/${conversationId}/messages/${messageId}/delivered`
+            : `/chat/${conversationId}/messages/${messageId}/delivered`,
+        { method: "POST" }
     ),
     getChatAttachmentBlob: async (url) => {
         const token = localStorage.getItem("token");

@@ -15,7 +15,16 @@ const chatMessageSchema = new mongoose.Schema({
   attachments: { type: [attachmentSchema], default: [] },
   readAt: { type: Date, default: null },
   deletedAt: { type: Date, default: null },
+  deletedFor: [{ type: mongoose.Schema.Types.ObjectId, ref: "User" }],
   editedAt: { type: Date, default: null },
+  replyTo: { type: mongoose.Schema.Types.ObjectId, ref: "ChatMessage", default: null },
+  forwardedFrom: { type: mongoose.Schema.Types.ObjectId, ref: "ChatMessage", default: null },
+  reactions: [{
+    user: { type: mongoose.Schema.Types.ObjectId, ref: "User", required: true },
+    key: { type: String, enum: ["like", "love", "laugh", "surprise", "sad", "thanks"], required: true },
+  }],
+  deliveredTo: [{ type: mongoose.Schema.Types.ObjectId, ref: "User" }],
+  readBy: [{ type: mongoose.Schema.Types.ObjectId, ref: "User" }],
 }, { timestamps: true });
 
 chatMessageSchema.pre("validate", function () {

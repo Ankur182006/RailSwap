@@ -1,0 +1,14 @@
+[33mc0b6ced[m[33m ([m[1;36mHEAD[m[33m -> [m[1;32mmain[m[33m, [m[1;31morigin/main[m[33m, [m[1;31morigin/HEAD[m[33m)[m Complete RailSwap project replacement
+ DEPLOY_CHAT_NOTIFICATIONS_AND_DEPLOY.md            |  73 [32m++++++[m
+ SEATSWAP_FIX_NOTES.txt                             |  27 [32m++[m
+ SEATSWAP_SIMPLE_WORKFLOW.md                        |  51 [32m++++[m
+ railswap-backend/.env.example                      |  20 [31m--[m
+ railswap-backend/src/controllers/chatController.js | 275 [32m++++++++++++++++++++[m[31m-[m
+ .../src/controllers/seatSwapController.js          |  92 [32m+++[m[31m----[m
+ railswap-backend/src/models/ChatMessage.js         |  70 [32m+++++[m[31m-[m
+ railswap-frontend/.env.example                     |   5 [32m+[m
+ railswap-frontend/src/pages/Chat/Chat.jsx          |  11 [32m+[m[31m-[m
+ railswap-frontend/src/pages/MySwaps/MySwaps.jsx    |  14 [32m+[m[31m-[m
+ .../src/pages/Notifications/Notifications.jsx      |  31 [32m+[m[31m--[m
+ railswap-frontend/src/pages/SeatSwap/SeatSwap.jsx  |  34 [32m++[m[31m-[m
+ 12 files changed, 561 insertions(+), 142 deletions(-)

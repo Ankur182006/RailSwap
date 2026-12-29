@@ -1,4 +1,4 @@
-﻿
+
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { api } from "../../services/api";
@@ -6,25 +6,14 @@ import "./Notifications.css";
 
 const getIcon = (type = "") => {
     const value = String(type).toLowerCase();
-
-    if (value.includes("message") || value.includes("chat")) {
-        return "fa-solid fa-comments";
-    }
-    if (value.includes("proposal") || value.includes("request")) {
-        return "fa-solid fa-handshake";
-    }
-    if (value.includes("accepted") || value.includes("success")) {
-        return "fa-solid fa-circle-check";
-    }
-    if (value.includes("rejected") || value.includes("cancel")) {
-        return "fa-solid fa-circle-xmark";
-    }
-    if (value.includes("swap")) {
-        return "fa-solid fa-arrows-rotate";
-    }
-
+    if (value.includes("message") || value.includes("chat")) return "fa-solid fa-comments";
+    if (value.includes("proposal") || value.includes("request")) return "fa-solid fa-handshake";
+    if (value.includes("accepted") || value.includes("success")) return "fa-solid fa-circle-check";
+    if (value.includes("rejected") || value.includes("cancel")) return "fa-solid fa-circle-xmark";
+    if (value.includes("swap")) return "fa-solid fa-arrows-rotate";
     return "fa-solid fa-bell";
 };
+
 const formatDate = (date) => {
     if (!date) return "Recently";
 
@@ -258,7 +247,7 @@ export default function Notifications() {
                                 disabled={busy || items.length === 0}
                                 title="Permanently delete all notifications"
                             >
-                                {busy ? "Please waitâ€¦" : "Clear all"}
+                                {busy ? "Please wait…" : "Clear all"}
                             </button>
                         </div>
                     </div>
@@ -319,7 +308,7 @@ export default function Notifications() {
                                         <div className="notification-actions">
                                             {getNotificationUrl(n) && (
                                                 <span className="view-notification-link">
-                                                    View details â†’
+                                                    View details →
                                                 </span>
                                             )}
 
@@ -368,7 +357,7 @@ export default function Notifications() {
                 <div className="notifications-footer">
                     <span>RailSwap Notification Centre</span>
                     <Link to="/dashboard">
-                        Back to Dashboard â†’
+                        Back to Dashboard →
                     </Link>
                 </div>
 
@@ -376,4 +365,3 @@ export default function Notifications() {
         </main>
     );
 }
-

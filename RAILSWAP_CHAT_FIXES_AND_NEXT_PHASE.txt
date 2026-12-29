@@ -1,0 +1,22 @@
+RailSwap Chat / UI Update
+
+Included in this package:
+1. Fixed the incomplete getIcon helper in Notifications.jsx that caused Vite's parser error.
+2. Added a Clear action to the navbar notification dropdown. It calls the authenticated DELETE /api/notifications/clear-all endpoint and updates the navbar count/list after success.
+3. Kept the Notifications page Clear All action, which permanently removes the authenticated user's notifications through the backend.
+4. Replaced browser prompt/confirm message edit/delete interactions with an inline message editor and a message options menu. Own messages offer Edit, Delete for me, and Delete for everyone. Received messages offer Delete for me.
+5. Implemented per-user message deletion using ChatMessage.deletedFor and a server-side query filter. Delete for everyone remains sender-only and emits a Socket.IO update.
+6. Fixed duplicate deleted-message text: the UI now renders the deleted placeholder only once, while the backend stores empty message text after deletion.
+7. Improved desktop/tablet/mobile navbar spacing and converted navbar glyph icons to Font Awesome.
+8. Removed pictographic emoji characters from frontend JSX/JS files; Font Awesome icons are used for UI symbols.
+
+Important limitations / next development phase:
+- This package does not implement a full standalone WhatsApp clone.
+- Existing RailSwap chat remains scoped to accepted ExchangeRequest / SeatSwap proposal conversations.
+- Group chat, user directory/new one-to-one conversations, forwarding, reply/quote, message reactions, read/delivered receipts, presence/last-seen, typing, voice notes, call infrastructure, E2EE, and full chat search still need separate backend, database and Socket.IO work.
+- Existing media support remains as in the supplied project; no new media provider or Cloudinary configuration is added here.
+
+Verification:
+- Backend files passed Node.js syntax checks in the build workspace.
+- A full frontend production build could not be completed in the build workspace because dependency installation timed out. Run npm install and npm run build in the local Windows project before committing/deploying.
+- Test Delete for me with two separate accounts and refresh both clients. Test Delete for everyone from the sender account and verify the recipient receives one deleted-message placeholder.

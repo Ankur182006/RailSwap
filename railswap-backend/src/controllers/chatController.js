@@ -70,6 +70,11 @@ const serializeMessage = (req, message) => ({
   createdAt: message.createdAt,
   editedAt: message.editedAt || null,
   deletedAt: message.deletedAt || null,
+  replyTo: message.replyTo || null,
+  forwardedFrom: message.forwardedFrom || null,
+  reactions: message.reactions || [],
+  deliveredTo: message.deliveredTo || [],
+  readBy: message.readBy || [],
 });
 
 const notifyOtherParticipant = async (req, conversation, isSeatSwap, document) => {
@@ -103,7 +108,10 @@ export const getChatMessages = async (req, res) => {
   try {
     const conversation = await getConversation(req);
     if (guardConversation(conversation, res)) return;
-    const messages = await ChatMessage.find(conversationFields(conversation))
+    const messages = await ChatMessage.find({
+      ...conversationFields(conversation),
+      deletedFor: { $ne: req.user._id },
+    })
       .populate("sender", "name").sort({ createdAt: 1 }).limit(500).lean();
     return res.status(200).json({ success: true, messages: messages.map((m) => serializeMessage(req, m)) });
   } catch (error) {
@@ -119,7 +127,16 @@ export const sendChatMessage = async (req, res) => {
     if (text.length > 2000) return res.status(400).json({ success: false, message: "Message cannot exceed 2000 characters." });
     const conversation = await getConversation(req);
     if (guardConversation(conversation, res)) return;
-    const message = await ChatMessage.create({ ...conversationFields(conversation), sender: req.user._id, text });
+    let replyTo = null;
+    if (req.body?.replyTo) {
+      replyTo = await ChatMessage.findOne({
+        _id: req.body.replyTo,
+        ...conversationFields(conversation),
+        deletedAt: null,
+      }).select("_id");
+      if (!replyTo) return res.status(400).json({ success: false, message: "Reply target is not available in this conversation." });
+    }
+    const message = await ChatMessage.create({ ...conversationFields(conversation), sender: req.user._id, text, replyTo: replyTo?._id || null });
     const populated = await ChatMessage.findById(message._id).populate("sender", "name").lean();
     const payload = serializeMessage(req, populated);
     emitMessage(req, conversation, payload);
@@ -253,28 +270,143 @@ export const deleteChatMessage = async (req, res) => {
   try {
     const conversation = await getConversation(req);
     if (guardConversation(conversation, res)) return;
-    if (!mongoose.isValidObjectId(req.params.messageId)) return res.status(400).json({ success: false, message: "Invalid message ID." });
+    if (!mongoose.isValidObjectId(req.params.messageId)) {
+      return res.status(400).json({ success: false, message: "Invalid message ID." });
+    }
+
+    const scope = req.body?.scope === "me" ? "me" : "everyone";
     const message = await ChatMessage.findOne({
       _id: req.params.messageId,
       ...conversationFields(conversation),
-      sender: req.user._id,
-      deletedAt: null,
     });
-    if (!message) return res.status(404).json({ success: false, message: "Message not found or you cannot delete it." });
+    if (!message) return res.status(404).json({ success: false, message: "Message not found." });
+
+    if (scope === "me") {
+      if (!message.deletedFor.some((id) => String(id) === String(req.user._id))) {
+        message.deletedFor.push(req.user._id);
+        await message.save();
+      }
+      return res.json({ success: true, scope: "me", messageId: String(message._id) });
+    }
+
+    if (String(message.sender) !== String(req.user._id)) {
+      return res.status(403).json({ success: false, message: "You can delete for everyone only your own messages." });
+    }
+    if (message.deletedAt) {
+      return res.json({ success: true, message: { _id: message._id, deletedAt: message.deletedAt, attachments: [] } });
+    }
+
     for (const attachment of message.attachments || []) {
       try { await bucket().delete(attachment.fileId); } catch (err) { console.error("GridFS cleanup:", err.message); }
     }
+
     message.deletedAt = new Date();
-    message.text = "This message was deleted.";
+    message.text = "";
     message.attachments = [];
     await message.save();
-    const payload = { _id: message._id, deletedAt: message.deletedAt, text: message.text, attachments: [] };
+
+    const payload = { _id: message._id, deletedAt: message.deletedAt, text: "", attachments: [] };
     const doc = conversation.proposal || conversation.request;
     const room = conversation.proposal ? `chat:seatswap:${doc._id}` : `chat:${doc._id}`;
     req.app.get("io")?.to(room).emit("chat:message-deleted", payload);
-    return res.json({ success: true, message: payload });
+    return res.json({ success: true, scope: "everyone", message: payload });
   } catch (error) {
     console.error("Delete chat message:", error);
     return res.status(500).json({ success: false, message: "Unable to delete message." });
+  }
+};
+
+
+const emitConversationEvent = (req, conversation, event, payload) => {
+  const io = req.app.get("io");
+  const doc = conversation.proposal || conversation.request;
+  const room = conversation.proposal ? `chat:seatswap:${doc._id}` : `chat:${doc._id}`;
+  io?.to(room).emit(event, payload);
+};
+
+export const reactToChatMessage = async (req, res) => {
+  try {
+    const conversation = await getConversation(req);
+    if (guardConversation(conversation, res)) return;
+    const { key } = req.body || {};
+    const allowed = ["like", "love", "laugh", "surprise", "sad", "thanks"];
+    if (!allowed.includes(key)) return res.status(400).json({ success: false, message: "Invalid reaction." });
+    const message = await ChatMessage.findOne({ _id: req.params.messageId, ...conversationFields(conversation), deletedAt: null });
+    if (!message) return res.status(404).json({ success: false, message: "Message not found." });
+    const existing = message.reactions.find((r) => String(r.user) === String(req.user._id));
+    if (existing?.key === key) message.reactions = message.reactions.filter((r) => String(r.user) !== String(req.user._id));
+    else if (existing) existing.key = key;
+    else message.reactions.push({ user: req.user._id, key });
+    await message.save();
+    const payload = { _id: message._id, reactions: message.reactions };
+    emitConversationEvent(req, conversation, "chat:reaction-updated", payload);
+    return res.json({ success: true, ...payload });
+  } catch (error) {
+    console.error("React to message:", error);
+    return res.status(500).json({ success: false, message: "Unable to update reaction." });
+  }
+};
+
+export const forwardChatMessage = async (req, res) => {
+  try {
+    const sourceConversation = await getConversation(req);
+    if (guardConversation(sourceConversation, res)) return;
+    const source = await ChatMessage.findOne({ _id: req.params.messageId, ...conversationFields(sourceConversation), deletedAt: null, deletedFor: { $ne: req.user._id } });
+    if (!source) return res.status(404).json({ success: false, message: "Message not found." });
+    const targetId = String(req.body?.targetId || "");
+    const targetIsSeatSwap = req.body?.targetType === "seatswap";
+    const targetConversation = targetIsSeatSwap
+      ? await getConversation({ ...req, params: { proposalId: targetId } })
+      : await getConversation({ ...req, params: { requestId: targetId } });
+    if (guardConversation(targetConversation, res)) return;
+    const forwarded = await ChatMessage.create({
+      ...conversationFields(targetConversation),
+      sender: req.user._id,
+      text: source.text,
+      attachments: source.attachments,
+      forwardedFrom: source._id,
+    });
+    const populated = await ChatMessage.findById(forwarded._id).populate("sender", "name").lean();
+    const payload = serializeMessage(req, populated);
+    emitConversationEvent(req, targetConversation, "chat:new-message", payload);
+    return res.status(201).json({ success: true, message: payload });
+  } catch (error) {
+    console.error("Forward message:", error);
+    return res.status(500).json({ success: false, message: "Unable to forward message." });
+  }
+};
+
+export const markChatMessageRead = async (req, res) => {
+  try {
+    const conversation = await getConversation(req);
+    if (guardConversation(conversation, res)) return;
+    const message = await ChatMessage.findOne({ _id: req.params.messageId, ...conversationFields(conversation), sender: { $ne: req.user._id }, deletedAt: null });
+    if (!message) return res.status(404).json({ success: false, message: "Message not found." });
+    if (!message.readBy.some((id) => String(id) === String(req.user._id))) message.readBy.push(req.user._id);
+    message.readAt = new Date();
+    await message.save();
+    const payload = { _id: message._id, userId: String(req.user._id), readAt: message.readAt };
+    emitConversationEvent(req, conversation, "chat:message-read", payload);
+    return res.json({ success: true, ...payload });
+  } catch (error) {
+    console.error("Mark message read:", error);
+    return res.status(500).json({ success: false, message: "Unable to mark message read." });
+  }
+};
+
+export const markChatMessageDelivered = async (req, res) => {
+  try {
+    const conversation = await getConversation(req);
+    if (guardConversation(conversation, res)) return;
+    const message = await ChatMessage.findOne({ _id: req.params.messageId, ...conversationFields(conversation), sender: { $ne: req.user._id }, deletedAt: null });
+    if (!message) return res.status(404).json({ success: false, message: "Message not found." });
+    if (!message.deliveredTo.some((id) => String(id) === String(req.user._id))) message.deliveredTo.push(req.user._id);
+    await message.save();
+    const payload = { _id: message._id, userId: String(req.user._id), deliveredAt: new Date() };
+    emitConversationEvent(req, conversation, "chat:message-delivered", payload);
+    return res.json({ success: true, ...payload });
+  } catch (error) {
+    console.error("Mark message delivered:", error);
+    return res.status(500).json({ success: false, message: "Unable to mark message delivered." });
   }
 };

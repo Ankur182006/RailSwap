@@ -1,0 +1,56 @@
+RAILSWAP REAL-TIME MESSAGING UPGRADE NOTES
+==========================================
+
+This update extends the existing accepted-swap chat. It does not replace the
+existing authentication, User model, chat routes, MongoDB connection, or Socket.IO
+server.
+
+Implemented in this package
+---------------------------
+1. Message reactions stored in MongoDB (Font Awesome reaction controls; no emoji
+   characters are used for the reaction UI).
+2. Reply-to-message reference for text messages in the same conversation.
+3. Copy message action.
+4. Forward-message backend endpoint. The current chat screen does not yet provide
+   a conversation-picker UI for forwarding.
+5. Persistent deliveredTo/readBy fields and authenticated delivered/read endpoints.
+6. Socket.IO typing start/stop events scoped to an authorized joined chat room.
+7. Room-scoped online/offline status events with multiple socket tracking.
+8. Voice-message recording through MediaRecorder and audio attachment playback.
+9. Voice/video call signaling using WebRTC offer/answer/ICE events relayed through
+   Socket.IO only to the already-authorized chat room.
+10. Existing media attachment support remains in place.
+
+Calling requirements and limitations
+-------------------------------------
+- Calls work only while both participants have the relevant accepted-swap chat open
+  and connected to Socket.IO.
+- Browser microphone/camera permissions and HTTPS (or localhost) are required.
+- The implementation currently uses Google's public STUN server for ICE discovery.
+  For reliable production calling across restrictive NAT/firewall networks, configure
+  a TURN service and add its ICE server credentials in Chat.jsx createPeer().
+- This is a peer-to-peer WebRTC calling foundation, not a hosted conferencing service.
+- A production deployment should add call timeouts, missed-call records, busy state,
+  device selection, call history, and TURN monitoring.
+- WebRTC media transport uses browser WebRTC security; this is not a claim that the
+  RailSwap chat messages have application-level end-to-end encryption.
+
+Still not implemented
+---------------------
+- Full WhatsApp-style conversation list and user-search/new-chat flow. Existing
+  conversations are still tied to accepted ExchangeRequest / SeatSwap proposals.
+- Group conversation model, group admin/member APIs and group UI.
+- Archive, mute, block/unblock, report, privacy preference controls.
+- Forward-message conversation picker UI.
+- Full attachment View Once / disappearing message lifecycle.
+- Message pin/star, multi-select and advanced search.
+- Call history, missed calls, call waiting/busy handling, TURN server configuration.
+- Application-level end-to-end encryption and multi-device key management.
+
+Verification performed in this workspace
+----------------------------------------
+- Backend JavaScript syntax checks: passed.
+- Frontend JSX/module transpile syntax check: passed.
+- Existing backend test suite: 12 passed, 0 failed.
+- Full Vite production build: NOT verified. npm ci exceeded the available execution
+  window, so run npm install and npm run build locally before committing/deploying.

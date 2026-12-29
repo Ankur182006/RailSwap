@@ -7,6 +7,10 @@ import {
   downloadChatAttachment,
   deleteChatMessage,
   editChatMessage,
+  reactToChatMessage,
+  forwardChatMessage,
+  markChatMessageRead,
+  markChatMessageDelivered,
 } from "../controllers/chatController.js";
 
 const router = express.Router();
@@ -14,6 +18,7 @@ const allowedMimeTypes = new Set([
   "image/jpeg", "image/png", "image/webp", "image/gif",
   "application/pdf",
   "video/mp4", "video/webm",
+  "audio/webm", "audio/ogg", "audio/mpeg", "audio/wav", "audio/mp4",
   "text/plain", "text/csv",
   "application/msword",
   "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
@@ -95,6 +100,16 @@ const parseChatMultipart = (req, res, next) => {
 };
 
 router.use(authMiddleware);
+
+// Message interactions
+router.post("/seatswap/:proposalId/messages/:messageId/reactions", reactToChatMessage);
+router.post("/seatswap/:proposalId/messages/:messageId/forward", forwardChatMessage);
+router.post("/seatswap/:proposalId/messages/:messageId/read", markChatMessageRead);
+router.post("/seatswap/:proposalId/messages/:messageId/delivered", markChatMessageDelivered);
+router.post("/:requestId/messages/:messageId/reactions", reactToChatMessage);
+router.post("/:requestId/messages/:messageId/forward", forwardChatMessage);
+router.post("/:requestId/messages/:messageId/read", markChatMessageRead);
+router.post("/:requestId/messages/:messageId/delivered", markChatMessageDelivered);
 
 // SeatSwap chat routes
 router.get("/seatswap/:proposalId/messages", getChatMessages);

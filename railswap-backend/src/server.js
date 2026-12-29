@@ -160,6 +160,8 @@ io.use(async (socket, next) => {
 // SOCKET CONNECTION
 // =====================================================
 
+const activeUserSockets = new Map();
+
 io.on("connection", (socket) => {
 
     console.log(
@@ -168,6 +170,34 @@ io.on("connection", (socket) => {
     );
 
     socket.join(`user:${socket.userId}`);
+    const socketSet = activeUserSockets.get(socket.userId) || new Set();
+    socketSet.add(socket.id);
+    activeUserSockets.set(socket.userId, socketSet);
+    
+
+    const getJoinedChatRoom = (room) => {
+        if (!room || !socket.rooms.has(room)) return null;
+        return room;
+    };
+
+    socket.on("chat:typing", ({ room } = {}) => {
+        const validRoom = getJoinedChatRoom(room);
+        if (validRoom) socket.to(validRoom).emit("chat:typing", { userId: socket.userId, room: validRoom });
+    });
+    socket.on("chat:stop-typing", ({ room } = {}) => {
+        const validRoom = getJoinedChatRoom(room);
+        if (validRoom) socket.to(validRoom).emit("chat:stop-typing", { userId: socket.userId, room: validRoom });
+    });
+
+    // WebRTC signaling is relayed only inside a conversation room the
+    // authenticated socket has already joined through chat:join.
+    for (const event of ["call:offer", "call:answer", "call:ice-candidate", "call:reject", "call:end"]) {
+        socket.on(event, ({ room, ...payload } = {}) => {
+            const validRoom = getJoinedChatRoom(room);
+            if (!validRoom) return socket.emit("call:error", { message: "Join the conversation before calling." });
+            socket.to(validRoom).emit(event, { ...payload, room: validRoom, from: socket.userId });
+        });
+    }
 
     // JOIN CHAT
     socket.on(
@@ -206,9 +236,9 @@ io.on("connection", (socket) => {
                         )
                     ) {
 
-                        socket.join(
-                            `chat:seatswap:${proposalId}`
-                        );
+                        const room = `chat:seatswap:${proposalId}`;
+                        socket.join(room);
+                        socket.to(room).emit("user:status", { userId: socket.userId, online: true });
 
                     } else {
 
@@ -242,7 +272,9 @@ io.on("connection", (socket) => {
                     request.status === "accepted"
                 ) {
 
-                    socket.join(`chat:${requestId}`);
+                    const room = `chat:${requestId}`;
+                    socket.join(room);
+                    socket.to(room).emit("user:status", { userId: socket.userId, online: true });
 
                 } else {
 
@@ -290,13 +322,23 @@ io.on("connection", (socket) => {
     );
 
     // DISCONNECT
+    socket.on("disconnecting", () => {
+        const sockets = activeUserSockets.get(socket.userId);
+        if (sockets?.size > 1) return;
+        for (const room of socket.rooms) {
+            if (room.startsWith("chat:")) socket.to(room).emit("user:status", { userId: socket.userId, online: false, lastSeen: new Date() });
+        }
+    });
+
     socket.on("disconnect", () => {
-
-        console.log(
-            "Socket disconnected:",
-            socket.userId
-        );
-
+        const sockets = activeUserSockets.get(socket.userId);
+        if (sockets) {
+            sockets.delete(socket.id);
+            if (sockets.size === 0) {
+                activeUserSockets.delete(socket.userId);
+            }
+        }
+        console.log("Socket disconnected:", socket.userId);
     });
 
 });
@@ -435,7 +477,7 @@ app.get("/", (req, res) => {
 
     res.json({
         success: true,
-        message: "RailSwap Backend API is running 🚆",
+        message: "RailSwap Backend API is running.",
     });
 
 });
