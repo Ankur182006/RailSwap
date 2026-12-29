@@ -3,6 +3,9 @@ import { defineConfig } from 'vite';
 
 export default defineConfig({
   plugins: [react()],
+  // Keep production source maps enabled temporarily so any remaining
+  // production-only runtime exception maps back to its original source file.
+  build: { sourcemap: true },
   server: {
     host: '0.0.0.0',
     proxy: {

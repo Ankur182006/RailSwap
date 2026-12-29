@@ -138,7 +138,15 @@ export default function Chat() {
         };
     }, [conversationId, isSeatSwap, requestId]);
 
-    useEffect(() => bottomRef.current?.scrollIntoView({ behavior: "smooth", block: "end" }), [messages]);
+    // Do not return scrollIntoView's value from an effect. React effects may
+    // only return a cleanup function (or undefined); keeping this block-bodied
+    // avoids accidentally treating a browser/polyfill return value as cleanup.
+    useEffect(() => {
+        bottomRef.current?.scrollIntoView({
+            behavior: "smooth",
+            block: "end",
+        });
+    }, [messages]);
 
     const addFiles = (event) => {
         const incoming = Array.from(event.target.files || []);
